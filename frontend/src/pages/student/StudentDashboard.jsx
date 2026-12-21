@@ -72,22 +72,26 @@ export default function StudentDashboard() {
 
   return (
     <div className="space-y-6">
-      {/* Greeting Banner */}
-      <div className="card p-6 bg-gradient-to-r from-brand-600 to-brand-700 text-white border-0 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <p className="text-xs uppercase tracking-wider text-brand-100 font-semibold">Không gian học tập cá nhân</p>
-          <h2 className="text-2xl font-extrabold">Xin chào, {data.user.full_name}</h2>
-          <p className="text-sm text-brand-100">
+      {/* Greeting Banner — Refined Dark Editorial Card */}
+      <div className="relative overflow-hidden rounded-2xl bg-slate-950 dark:bg-slate-900 border border-slate-800 p-6 sm:p-7 text-white flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-card">
+        <div className="absolute inset-0 bg-grid-dark opacity-60 pointer-events-none" />
+        <div className="absolute -top-20 -right-16 w-72 h-72 rounded-full bg-brand-600/30 blur-3xl pointer-events-none" />
+        <div className="relative z-10 space-y-1.5">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/10 border border-white/10 text-[11px] font-semibold text-brand-200">
+            Không gian học tập cá nhân
+          </span>
+          <h2 className="text-2xl sm:text-[26px] font-extrabold tracking-tight">Xin chào, {data.user.full_name}</h2>
+          <p className="text-sm text-slate-300">
             {isNew
               ? "Hãy thêm môn học đầu tiên hoặc đánh giá năng lực để nhận lộ trình cá nhân hóa."
               : `Bạn đang theo dõi ${s.total_subjects} môn học (${s.total_credits} tín chỉ) · Chuỗi học ${s.streak_days} ngày liên tục.`}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2 shrink-0">
-          <Link to="/student/analysis" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-brand-700 font-semibold text-sm hover:bg-brand-50 transition-colors">
+        <div className="relative z-10 flex flex-wrap gap-2.5 shrink-0">
+          <Link to="/student/analysis" className="btn-primary bg-brand-500 hover:bg-brand-400 text-white border-0">
             <Activity className="w-4 h-4" /> Phân tích năng lực
           </Link>
-          <Link to="/student/subjects" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-sm transition-colors">
+          <Link to="/student/subjects" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold text-sm transition-colors">
             <BookOpen className="w-4 h-4" /> Quản lý môn học
           </Link>
         </div>
