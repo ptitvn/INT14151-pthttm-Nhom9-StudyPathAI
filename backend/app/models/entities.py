@@ -434,6 +434,7 @@ class Question(Base, TimestampMixin):
     __tablename__ = "questions"
     __table_args__ = (
         CheckConstraint("difficulty IN ('EASY','MEDIUM','HARD')", name="ck_question_diff"),
+        CheckConstraint("status IN ('DRAFT','PUBLISHED','ARCHIVED')", name="ck_question_status"),
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     subject_id: Mapped[Optional[int]] = mapped_column(ForeignKey("subjects.id", ondelete="SET NULL"), nullable=True, index=True)
@@ -443,6 +444,8 @@ class Question(Base, TimestampMixin):
     content: Mapped[str] = mapped_column(Text, nullable=False)
     explanation: Mapped[str] = mapped_column(Text, default="", nullable=False)
     difficulty: Mapped[str] = mapped_column(String(20), default="MEDIUM", nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(20), default="PUBLISHED", nullable=False, index=True)
+    version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     created_by: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     embedding: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
 
@@ -501,6 +504,7 @@ class QuizAnswer(Base):
     question_id: Mapped[int] = mapped_column(ForeignKey("questions.id", ondelete="CASCADE"), nullable=False)
     selected_option_id: Mapped[Optional[int]] = mapped_column(ForeignKey("question_options.id", ondelete="SET NULL"), nullable=True)
     is_correct: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    question_snapshot: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
 
 
 # 10. Notifications, Feedback & Audit Logs
@@ -601,3 +605,39 @@ class SystemSetting(Base, TimestampMixin):
     key: Mapped[str] = mapped_column(String(80), primary_key=True)
     value: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     description: Mapped[str] = mapped_column(String(255), default="", nullable=False)
+
+
+# 12. v2.1: Advisor Support Plans & What-If Simulation Scenarios
+class SupportPlan(Base, TimestampMixin):
+    __tablename__ = "support_plans"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('PENDING','IN_PROGRESS','MONITORING','COMPLETED','CANCELLED')",
+            name="ck_support_plan_status",
+        ),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    advisor_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    goal: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    action_steps: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    priority: Mapped[str] = mapped_column(String(20), default="HIGH", nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="PENDING", nullable=False, index=True)
+    baseline_risk: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    current_risk: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    next_review_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    outcome_note: Mapped[str] = mapped_column(Text, default="", nullable=False)
+
+
+class SimulationScenario(Base, TimestampMixin):
+    __tablename__ = "simulation_scenarios"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    subject_name: Mapped[str] = mapped_column(String(180), default="", nullable=False)
+    baseline_input: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    simulated_input: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    baseline_risk: Mapped[float] = mapped_column(Float, nullable=False)
+    simulated_risk: Mapped[float] = mapped_column(Float, nullable=False)
+    model_version: Mapped[str] = mapped_column(String(80), default="", nullable=False)

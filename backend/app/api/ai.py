@@ -15,7 +15,9 @@ from app.models.entities import (
     Enrollment,
     Notification,
     Prediction,
+    QuizAttempt,
     Recommendation,
+    SimulationScenario,
     StudentProfile,
     StudyGoal,
     StudyPlan,
@@ -26,10 +28,13 @@ from app.models.entities import (
 )
 from app.schemas import (
     AssessmentRequest,
+    SaveScenarioRequest,
+    SimulateRequest,
     StudyPlanCreateRequest,
     StudySessionCreateRequest,
     StudyTaskCreateRequest,
     StudyTaskUpdateRequest,
+    WeakTopicPlanRequest,
 )
 from app.services.audit import log_audit, notify
 from app.services.grading import calculate_gpa_summary, to_scale_10
@@ -64,6 +69,7 @@ def _serialize_assessment(a: Assessment, include_ml_internals: bool = False) -> 
         "strengths": a.strengths,
         "weaknesses": a.weaknesses,
         "factors": a.factors,
+        "explainability": (a.extra_features or {}).get("explainability"),
         "advisor_note": a.advisor_note,
         "created_at": a.created_at.isoformat(),
     }
@@ -180,6 +186,56 @@ def student_dashboard(user: User = Depends(get_current_user), db: Session = Depe
         select(Notification).where(Notification.user_id == user.id, Notification.is_read.is_(False))
     ).all()
 
+    # Build real data-driven AI Insights (NEVER hardcoded!)
+    ai_insights: list[dict] = []
+    if at_risk_count > 0:
+        risk_names = [a.subject_name for a in latest_risk_by_subject.values() if a.risk_score >= 50 or a.failures >= 3]
+        ai_insights.append({
+            "tone": "danger",
+            "title": f"Bạn có {at_risk_count} môn cần ưu tiên hỗ trợ",
+            "detail": f"Môn nổi bật: {', '.join(risk_names[:3])}. Hãy mở Phân tích AI hoặc Mô phỏng cải thiện để lập phương án ôn tập.",
+            "link": "/student/analysis",
+        })
+    if len(assessments) >= 2:
+        delta = round(assessments[0].risk_score - assessments[1].risk_score, 1)
+        if delta < -2:
+            ai_insights.append({
+                "tone": "success",
+                "title": f"Chỉ số rủi ro ở {assessments[0].subject_name} đã giảm {abs(delta)}%",
+                "detail": f"So với lần đánh giá trước ({assessments[1].risk_score}% → {assessments[0].risk_score}%).",
+                "link": "/student/analysis",
+            })
+        elif delta > 2:
+            ai_insights.append({
+                "tone": "warning",
+                "title": f"Chỉ số rủi ro ở {assessments[0].subject_name} tăng {delta}%",
+                "detail": "Nên rà lại các chủ đề trọng tâm và tăng số buổi luyện tập ngắn trong tuần.",
+                "link": "/student/simulator",
+            })
+    plans_all = db.scalars(select(StudyPlan).where(StudyPlan.user_id == user.id)).all()
+    if plans_all:
+        avg_plan = round(sum(p.progress_percent for p in plans_all) / len(plans_all), 1)
+        ai_insights.append({
+            "tone": "info",
+            "title": f"Bạn đã hoàn thành {avg_plan}% lộ trình học tập",
+            "detail": f"Đang theo dõi {len(plans_all)} lộ trình với {len(overdue_tasks)} nhiệm vụ quá hạn.",
+            "link": "/student/plans",
+        })
+    recent_quiz = db.scalar(
+        select(QuizAttempt)
+        .where(QuizAttempt.user_id == user.id, QuizAttempt.status == "SUBMITTED")
+        .order_by(QuizAttempt.submitted_at.desc())
+        .limit(1)
+    )
+    if recent_quiz and recent_quiz.weak_topics:
+        wt_names = [w["topic"] for w in recent_quiz.weak_topics[:2]]
+        ai_insights.append({
+            "tone": "warning",
+            "title": f"Chủ đề cần ôn thêm từ bài kiểm tra gần nhất",
+            "detail": f"Tỷ lệ đúng còn thấp ở: {', '.join(wt_names)}. Bạn có thể làm lại bộ câu hỏi thích ứng.",
+            "link": "/student/quizzes",
+        })
+
     return {
         "user": {"id": user.id, "full_name": user.full_name, "onboarding_completed": user.onboarding_completed},
         "summary": {
@@ -187,6 +243,7 @@ def student_dashboard(user: User = Depends(get_current_user), db: Session = Depe
             "current_gpa_10": enr_data["gpa"]["gpa_10"],
             "profile_gpa": sp.current_gpa if sp else None,
             "target_gpa": sp.target_gpa if sp else None,
+            "current_term": sp.current_term if sp else "HK1 2026-2027",
             "total_subjects": len(enrollments),
             "total_credits": total_credits,
             "completed_subjects": completed_count,
@@ -197,6 +254,7 @@ def student_dashboard(user: User = Depends(get_current_user), db: Session = Depe
             "overdue_tasks": len(overdue_tasks),
             "unread_notifications": len(unread_notifs),
         },
+        "ai_insights": ai_insights,
         "term_gpa": enr_data["term_gpa"],
         "subject_scores": subject_scores,
         "today_tasks": today_tasks,
@@ -295,6 +353,7 @@ def analyze_assessment(
         strengths=strengths,
         weaknesses=weaknesses,
         factors=factors,
+        extra_features={"explainability": pred.get("explainability")},
         model_version=pred["model_version"],
     )
     db.add(a)
@@ -610,3 +669,173 @@ def mark_all_read(user: User = Depends(get_current_user), db: Session = Depends(
     for n in db.scalars(select(Notification).where(Notification.user_id == user.id, Notification.is_read.is_(False))).all():
         n.is_read = True
     return {"ok": True}
+
+
+# --- Phase 20: AI What-If Simulator (REAL model inference, NEVER overwrites actual data) ---
+def _to_20(pt) -> tuple[float, float]:
+    scale_max = {"SCALE_4": 4.0, "SCALE_10": 10.0, "SCALE_20": 20.0, "SCALE_100": 100.0}[pt.grade_scale]
+    if pt.g1 > scale_max or pt.g2 > scale_max:
+        raise HTTPException(400, f"Điểm phải nằm trong khoảng 0–{scale_max:g} theo thang điểm đã chọn.")
+    if pt.grade_scale == "SCALE_20":
+        return float(pt.g1), float(pt.g2)
+    return to_scale_10(pt.g1, pt.grade_scale, scale_max) * 2.0, to_scale_10(pt.g2, pt.grade_scale, scale_max) * 2.0
+
+
+@router.post("/ai/simulate")
+def simulate_what_if(
+    payload: SimulateRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+):
+    ip = request.client.host if request.client else "local"
+    rate_limiter.check(f"sim:{user.id}:{ip}", 120)
+
+    is_non_math = not any(k in payload.subject_name.lower() for k in ("toán", "giải tích", "đại số", "xác suất"))
+    b_g1, b_g2 = _to_20(payload.baseline)
+    s_g1, s_g2 = _to_20(payload.simulated)
+
+    base_pred = predict_risk(
+        g1_on_20=b_g1, g2_on_20=b_g2, studytime=payload.baseline.studytime,
+        failures=payload.baseline.failures, absences=payload.baseline.absences,
+        is_non_math_subject=is_non_math,
+    )
+    sim_pred = predict_risk(
+        g1_on_20=s_g1, g2_on_20=s_g2, studytime=payload.simulated.studytime,
+        failures=payload.simulated.failures, absences=payload.simulated.absences,
+        is_non_math_subject=is_non_math,
+    )
+    delta = round(sim_pred["risk_score"] - base_pred["risk_score"], 1)
+
+    same_region_note = ""
+    if abs(delta) < 0.05 and payload.baseline.model_dump() != payload.simulated.model_dump():
+        same_region_note = (
+            "Kết quả dự đoán không thay đổi vì các giá trị giả định vẫn nằm trong cùng vùng phân chia của mô hình "
+            "(đặc biệt khi điểm G2 giữ nguyên — trong dữ liệu UCI, G2 là đặc trưng có trọng số mạnh nhất)."
+        )
+
+    return {
+        "baseline": {
+            "risk_score": base_pred["risk_score"],
+            "risk_level": base_pred["risk_level"],
+            "out_of_distribution": base_pred["out_of_distribution"],
+            "warnings": base_pred["warnings"],
+            "explainability": base_pred["explainability"],
+        },
+        "simulated": {
+            "risk_score": sim_pred["risk_score"],
+            "risk_level": sim_pred["risk_level"],
+            "out_of_distribution": sim_pred["out_of_distribution"],
+            "warnings": sim_pred["warnings"],
+            "explainability": sim_pred["explainability"],
+        },
+        "delta_risk": delta,
+        "same_region_note": same_region_note,
+        "model_version": sim_pred["model_version"],
+        "disclaimer": (
+            "Đây là kết quả mô phỏng dựa trên mô hình đã huấn luyện. "
+            "Thay đổi dự đoán không đảm bảo kết quả học tập thực tế."
+        ),
+    }
+
+
+@router.get("/ai/scenarios")
+def list_scenarios(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    rows = db.scalars(
+        select(SimulationScenario)
+        .where(SimulationScenario.user_id == user.id)
+        .order_by(SimulationScenario.created_at.desc())
+        .limit(20)
+    ).all()
+    return [
+        {
+            "id": s.id,
+            "name": s.name,
+            "subject_name": s.subject_name,
+            "baseline_input": s.baseline_input,
+            "simulated_input": s.simulated_input,
+            "baseline_risk": s.baseline_risk,
+            "simulated_risk": s.simulated_risk,
+            "delta_risk": round(s.simulated_risk - s.baseline_risk, 1),
+            "created_at": s.created_at.isoformat(),
+        }
+        for s in rows
+    ]
+
+
+@router.post("/ai/scenarios")
+def save_scenario(payload: SaveScenarioRequest, request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    sim = simulate_what_if(
+        SimulateRequest(subject_name=payload.subject_name, baseline=payload.baseline, simulated=payload.simulated),
+        request,
+        user,
+    )
+    sc = SimulationScenario(
+        user_id=user.id,
+        name=payload.name.strip(),
+        subject_name=payload.subject_name.strip(),
+        baseline_input=payload.baseline.model_dump(),
+        simulated_input=payload.simulated.model_dump(),
+        baseline_risk=sim["baseline"]["risk_score"],
+        simulated_risk=sim["simulated"]["risk_score"],
+        model_version=sim["model_version"],
+    )
+    db.add(sc)
+    db.flush()
+    return {"ok": True, "id": sc.id}
+
+
+@router.delete("/ai/scenarios/{sid}")
+def delete_scenario(sid: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    sc = db.scalar(select(SimulationScenario).where(SimulationScenario.id == sid, SimulationScenario.user_id == user.id))
+    if not sc:
+        raise HTTPException(404, "Không tìm thấy kịch bản.")
+    db.delete(sc)
+    return {"ok": True}
+
+
+# --- Phase 23: Adaptive Loop - Add Weak Topics to Study Plan (with explicit student confirmation) ---
+@router.post("/plans/from-weak-topics")
+def add_weak_topics_to_plan(
+    payload: WeakTopicPlanRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    today = date.today()
+    plan = db.scalar(
+        select(StudyPlan).where(StudyPlan.user_id == user.id).order_by(StudyPlan.created_at.desc()).limit(1)
+    )
+    if not plan:
+        plan = StudyPlan(
+            user_id=user.id,
+            subject_id=payload.subject_id,
+            title=f"Ôn tập chủ đề yếu - {payload.subject_name}",
+            duration_days=14,
+            start_date=today,
+            daily_hours=1.5,
+            days_per_week=5,
+            priority="HIGH",
+        )
+        db.add(plan)
+        db.flush()
+
+    created = 0
+    for idx, topic in enumerate(payload.topics):
+        t_clean = topic.strip()
+        if not t_clean:
+            continue
+        db.add(StudyTask(
+            plan_id=plan.id,
+            user_id=user.id,
+            subject_id=payload.subject_id,
+            title=f"Ôn lại chủ đề yếu: {t_clean}",
+            description="Nhiệm vụ bổ sung từ kết quả bài kiểm tra gần nhất (theo xác nhận của bạn).",
+            task_type="REVIEW",
+            priority="HIGH",
+            scheduled_date=today + timedelta(days=idx + 1),
+            start_time="19:30",
+            duration_minutes=45,
+        ))
+        created += 1
+    db.flush()
+    _recalc_plan_progress(db, plan.id)
+    return {"ok": True, "plan_id": plan.id, "added_tasks": created}
