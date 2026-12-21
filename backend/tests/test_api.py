@@ -10,9 +10,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 _tmp = tempfile.TemporaryDirectory()
-os.environ["DATABASE_URL"] = f"sqlite:///{(Path(_tmp.name) / 'test_study.db').as_posix()}"
-os.environ["DEMO"] = "1"
-os.environ["PGVECTOR"] = "0"
+os.environ.setdefault("DATABASE_URL", f"sqlite:///{(Path(_tmp.name) / 'test_study.db').as_posix()}")
+os.environ.setdefault("DEMO", "1")
+os.environ.setdefault("PGVECTOR", "0")
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))

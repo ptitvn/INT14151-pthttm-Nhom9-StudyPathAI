@@ -7,4 +7,4 @@ Backend xuất metrics tại endpoint **`/metrics`** theo chuẩn Prometheus:
 - `study_inference_seconds` (Histogram thời gian dự đoán ML)
 - `study_active_model_info` (`version`, `name`)
 
-Cấu hình scrape tại `infrastructure/prometheus/prometheus.yml` (chu kỳ 5 giây). Dashboard Grafana có sẵn tại `ops/dashboard/study.json`.
+Cấu hình scrape tại `infrastructure/prometheus/prometheus.yml` (chu kỳ 5 giây). Dashboard Grafana có sẵn tại `infrastructure/grafana/dashboard/study.json`.

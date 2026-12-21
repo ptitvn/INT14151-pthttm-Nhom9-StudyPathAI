@@ -22,4 +22,4 @@
 | Docker & Compose | `Dockerfile.backend`, `Dockerfile.frontend`, `compose.yaml` | `infrastructure/docker/` | NOT TESTED (chưa chạy `up --build`) |
 | Kubernetes & HPA | ConfigMap, Secret, PVC, Probes, HPA 1–4 Pod | `infrastructure/kubernetes/k8s.yaml` | NOT TESTED (chưa có Minikube) |
 | CI/CD GitHub Actions | Build FE, Migration, Train ML, Pytest, Docker build | `.github/workflows/ci.yml` | NOT TESTED (chưa kích hoạt run trên GitHub) |
-| Monitoring Prometheus/Grafana | Endpoint `/metrics`, scrape config, dashboard JSON | `core/metrics.py`, `ops/dashboard/` | PASS (`/metrics` đã test) |
+| Monitoring Prometheus/Grafana | Endpoint `/metrics`, scrape config, dashboard JSON | `core/metrics.py`, `infrastructure/grafana/` | PASS (`/metrics` đã test) |
