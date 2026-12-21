@@ -6,11 +6,14 @@ import {
   ArrowRight,
   Award,
   BookOpen,
+  BrainCircuit,
   CalendarDays,
   CheckCircle2,
   Clock,
   Flame,
   Lightbulb,
+  SlidersHorizontal,
+  Sparkles,
   Target,
   TrendingUp,
 } from "lucide-react";
@@ -89,13 +92,39 @@ export default function StudentDashboard() {
         </div>
         <div className="relative z-10 flex flex-wrap gap-2.5 shrink-0">
           <Link to="/student/analysis" className="btn-primary bg-brand-500 hover:bg-brand-400 text-white border-0">
-            <Activity className="w-4 h-4" /> Phân tích năng lực
+            <BrainCircuit className="w-4 h-4" /> Phân tích AI
           </Link>
-          <Link to="/student/subjects" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold text-sm transition-colors">
-            <BookOpen className="w-4 h-4" /> Quản lý môn học
+          <Link to="/student/simulator" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold text-sm transition-colors">
+            <SlidersHorizontal className="w-4 h-4" /> Mô phỏng cải thiện
           </Link>
         </div>
       </div>
+
+      {/* AI Insights (100% real data from DB) */}
+      {(data.ai_insights || []).length > 0 && (
+        <div className="card p-5 space-y-3 border-brand-200/70 dark:border-brand-900/60">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-extrabold flex items-center gap-2 text-brand-700 dark:text-brand-300">
+              <Sparkles className="w-4 h-4" /> AI Insights — Nhận định học tập
+            </h3>
+            <span className="text-[11px] text-slate-400">Tổng hợp từ dữ liệu thực tế của bạn</span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {data.ai_insights.map((ins, i) => (
+              <Link
+                key={i}
+                to={ins.link || "/student/analysis"}
+                className="p-3.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 hover:border-brand-300 dark:hover:border-brand-700 transition-colors"
+              >
+                <p className={`text-xs font-bold ${ins.tone === "danger" ? "text-rose-600" : ins.tone === "success" ? "text-emerald-600" : ins.tone === "warning" ? "text-amber-600" : "text-brand-600"}`}>
+                  {ins.title}
+                </p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">{ins.detail}</p>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
