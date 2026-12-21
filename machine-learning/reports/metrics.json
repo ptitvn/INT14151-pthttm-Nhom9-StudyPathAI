@@ -1,0 +1,254 @@
+{
+  "version": "20261221-211716-79b8",
+  "trained_at": "2026-12-21T14:17:16.604823+00:00",
+  "best": "XGBoost",
+  "selection_criterion": "F1 trung bình 5-fold Stratified Cross-Validation trên tập train",
+  "features": [
+    "G1",
+    "G2",
+    "studytime",
+    "failures",
+    "absences"
+  ],
+  "feature_bounds": {
+    "G1": {
+      "min": 3.0,
+      "max": 19.0,
+      "mean": 10.9051,
+      "std": 3.351
+    },
+    "G2": {
+      "min": 0.0,
+      "max": 19.0,
+      "mean": 10.7089,
+      "std": 3.7743
+    },
+    "studytime": {
+      "min": 1.0,
+      "max": 4.0,
+      "mean": 2.0032,
+      "std": 0.83
+    },
+    "failures": {
+      "min": 0.0,
+      "max": 3.0,
+      "mean": 0.3354,
+      "std": 0.7527
+    },
+    "absences": {
+      "min": 0.0,
+      "max": 75.0,
+      "mean": 5.6962,
+      "std": 7.5203
+    }
+  },
+  "train": 316,
+  "test": 79,
+  "positive_rate_train": 0.3291,
+  "positive_rate_test": 0.3291,
+  "source_sha256": "e47f9ee225e1ee6e69b7564e6dac7123e80b8486677fe111f351964cef5dec80",
+  "dataset": {
+    "filename": "student-mat.csv",
+    "name": "UCI Student Performance (Math)",
+    "source_url": "https://doi.org/10.24432/C5TG7T",
+    "license": "CC BY 4.0",
+    "row_count": 395,
+    "column_count": 33,
+    "total_missing": 0,
+    "duplicate_rows_full": 0,
+    "overlapping_with_por": 366,
+    "feature_stats": {
+      "G1": {
+        "min": 3.0,
+        "max": 19.0,
+        "mean": 10.9089,
+        "std": 3.3192,
+        "q1": 8.0,
+        "median": 11.0,
+        "q3": 13.0,
+        "iqr": 5.0,
+        "iqr_lower": 0.5,
+        "iqr_upper": 20.5,
+        "outlier_count": 0
+      },
+      "G2": {
+        "min": 0.0,
+        "max": 19.0,
+        "mean": 10.7139,
+        "std": 3.7615,
+        "q1": 9.0,
+        "median": 11.0,
+        "q3": 13.0,
+        "iqr": 4.0,
+        "iqr_lower": 3.0,
+        "iqr_upper": 19.0,
+        "outlier_count": 13
+      },
+      "studytime": {
+        "min": 1.0,
+        "max": 4.0,
+        "mean": 2.0354,
+        "std": 0.8392,
+        "q1": 1.0,
+        "median": 2.0,
+        "q3": 2.0,
+        "iqr": 1.0,
+        "iqr_lower": -0.5,
+        "iqr_upper": 3.5,
+        "outlier_count": 27
+      },
+      "failures": {
+        "min": 0.0,
+        "max": 3.0,
+        "mean": 0.3342,
+        "std": 0.7437,
+        "q1": 0.0,
+        "median": 0.0,
+        "q3": 0.0,
+        "iqr": 0.0,
+        "iqr_lower": 0.0,
+        "iqr_upper": 0.0,
+        "outlier_count": 83
+      },
+      "absences": {
+        "min": 0.0,
+        "max": 75.0,
+        "mean": 5.7089,
+        "std": 8.0031,
+        "q1": 0.0,
+        "median": 4.0,
+        "q3": 8.0,
+        "iqr": 8.0,
+        "iqr_lower": -12.0,
+        "iqr_upper": 20.0,
+        "outlier_count": 15
+      },
+      "G3": {
+        "min": 0.0,
+        "max": 20.0,
+        "mean": 10.4152,
+        "std": 4.5814,
+        "q1": 8.0,
+        "median": 11.0,
+        "q3": 14.0,
+        "iqr": 6.0,
+        "iqr_lower": -1.0,
+        "iqr_upper": 23.0,
+        "outlier_count": 0
+      }
+    }
+  },
+  "rows": [
+    {
+      "name": "Logistic Regression",
+      "cv": 0.818904,
+      "cv_std": 0.079772,
+      "accuracy": 0.911392,
+      "precision": 0.88,
+      "recall": 0.846154,
+      "f1": 0.862745,
+      "roc_auc": 0.978955,
+      "train_time_ms": 3.834,
+      "inference_time_ms": 2.538,
+      "matrix": [
+        [
+          50,
+          3
+        ],
+        [
+          4,
+          22
+        ]
+      ]
+    },
+    {
+      "name": "Decision Tree",
+      "cv": 0.84514,
+      "cv_std": 0.044224,
+      "accuracy": 0.898734,
+      "precision": 0.821429,
+      "recall": 0.884615,
+      "f1": 0.851852,
+      "roc_auc": 0.972787,
+      "train_time_ms": 2.55,
+      "inference_time_ms": 1.925,
+      "matrix": [
+        [
+          48,
+          5
+        ],
+        [
+          3,
+          23
+        ]
+      ]
+    },
+    {
+      "name": "XGBoost",
+      "cv": 0.863792,
+      "cv_std": 0.05186,
+      "accuracy": 0.911392,
+      "precision": 0.851852,
+      "recall": 0.884615,
+      "f1": 0.867925,
+      "roc_auc": 0.982583,
+      "train_time_ms": 8.454,
+      "inference_time_ms": 2.546,
+      "matrix": [
+        [
+          49,
+          4
+        ],
+        [
+          3,
+          23
+        ]
+      ]
+    },
+    {
+      "name": "K-Means + Logistic",
+      "cv": 0.838157,
+      "cv_std": 0.095159,
+      "accuracy": 0.911392,
+      "precision": 0.88,
+      "recall": 0.846154,
+      "f1": 0.862745,
+      "roc_auc": 0.977504,
+      "train_time_ms": 13.027,
+      "inference_time_ms": 3.043,
+      "matrix": [
+        [
+          50,
+          3
+        ],
+        [
+          4,
+          22
+        ]
+      ]
+    }
+  ],
+  "extended_comparison": [
+    {
+      "name": "Logistic Regression (Full)",
+      "cv": 0.831218,
+      "accuracy": 0.924051,
+      "f1": 0.884615,
+      "roc_auc": 0.977504
+    },
+    {
+      "name": "Decision Tree (Full)",
+      "cv": 0.80849,
+      "accuracy": 0.898734,
+      "f1": 0.851852,
+      "roc_auc": 0.920537
+    },
+    {
+      "name": "XGBoost (Full)",
+      "cv": 0.84866,
+      "accuracy": 0.898734,
+      "f1": 0.851852,
+      "roc_auc": 0.966618
+    }
+  ]
+}

@@ -1,0 +1,168 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: studypath-config
+data:
+  APP_ENV: "demo"
+  DEMO: "1"
+  PGVECTOR: "1"
+  CORS_ORIGINS: "http://127.0.0.1:8000,http://localhost:8000"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: studypath-secret
+type: Opaque
+stringData:
+  # Chỉ dùng mật khẩu demo cục bộ. Khi triển khai thật, thay bằng Secret quản lý riêng.
+  POSTGRES_USER: "study"
+  POSTGRES_PASSWORD: "demo_local_change_me"
+  DATABASE_URL: "postgresql+psycopg://study:demo_local_change_me@study-db:5432/study"
+  SECRET_KEY: "change-me-in-production-random-secret"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: study-db-pvc
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: study-db
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: study-db
+  template:
+    metadata:
+      labels:
+        app: study-db
+    spec:
+      containers:
+        - name: db
+          image: pgvector/pgvector:pg17
+          env:
+            - name: POSTGRES_DB
+              value: "study"
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: studypath-secret
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: studypath-secret
+                  key: POSTGRES_PASSWORD
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          volumeMounts:
+            - name: pg-storage
+              mountPath: /var/lib/postgresql/data
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "study", "-d", "study"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+      volumes:
+        - name: pg-storage
+          persistentVolumeClaim:
+            claimName: study-db-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: study-db
+spec:
+  selector:
+    app: study-db
+  ports:
+    - port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: study-backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: study-backend
+  template:
+    metadata:
+      labels:
+        app: study-backend
+    spec:
+      initContainers:
+        - name: wait-db
+          image: pgvector/pgvector:pg17
+          command: ["sh", "-c", "until pg_isready -h study-db -U study -d study; do sleep 3; done"]
+      containers:
+        - name: backend
+          image: studypath-backend:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: studypath-config
+            - secretRef:
+                name: studypath-secret
+          resources:
+            requests:
+              cpu: 150m
+              memory: 384Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 15
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: study-backend
+spec:
+  selector:
+    app: study-backend
+  ports:
+    - port: 8000
+      targetPort: 8000
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: study-backend-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: study-backend
+  minReplicas: 1
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60

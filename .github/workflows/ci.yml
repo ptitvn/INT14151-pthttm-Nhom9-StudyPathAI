@@ -1,0 +1,66 @@
+name: StudyPath AI CI/CD
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist/
+
+  backend-and-ml:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r backend/requirements.txt
+      - name: Check Alembic migrations on clean SQLite DB
+        working-directory: backend
+        env:
+          DATABASE_URL: sqlite:///./ci_migration.db
+        run: alembic upgrade head && rm -f ci_migration.db
+      - name: Train & evaluate 4 ML models (data validation + quality gate)
+        run: python machine-learning/training/train_all.py
+      - name: Run Pytest backend & ML tests
+        run: pytest backend/tests/test_api.py -v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ml-reports
+          path: machine-learning/reports/
+
+  docker-build:
+    needs: [frontend-build, backend-and-ml]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f infrastructure/docker/Dockerfile.backend -t studypath-backend:ci .
+      - run: docker build -f infrastructure/docker/Dockerfile.frontend -t studypath-frontend:ci .
+
+  local-deploy:
+    needs: docker-build
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.LOCAL_DEPLOY == 'yes'
+    runs-on: [self-hosted, study-demo]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build --wait
