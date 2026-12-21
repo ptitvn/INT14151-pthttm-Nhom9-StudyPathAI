@@ -1,0 +1,5 @@
+﻿Model,CV_F1_Mean,CV_F1_Std,Accuracy,Precision,Recall,F1_Test,ROC_AUC,Train_ms,Infer_ms,Selected
+Logistic Regression,0.8063,0.0149,0.8457,0.7848,0.8345,0.8089,0.9138,6.74,1.413,True
+Decision Tree,0.7864,0.0132,0.8306,0.7492,0.8521,0.7974,0.9043,7.39,1.619,False
+XGBoost,0.8051,0.0229,0.8733,0.8609,0.8063,0.8327,0.9259,42.06,3.277,False
+K-Means + Logistic,0.8029,0.0148,0.8402,0.7763,0.831,0.8027,0.9184,77.86,2.211,False

@@ -16,9 +16,16 @@ from app.models.entities import (
     StudyPlan,
     StudyTask,
     Subject,
+    SupportPlan,
     User,
 )
-from app.schemas import AdvisorFeedbackRequest, ClassCreateRequest, JoinClassRequest
+from app.schemas import (
+    AdvisorFeedbackRequest,
+    ClassCreateRequest,
+    JoinClassRequest,
+    SupportPlanCreateRequest,
+    SupportPlanUpdateRequest,
+)
 from app.services.audit import log_audit, notify
 from app.services.excel import build_csv_bytes
 
@@ -327,3 +334,279 @@ def send_advisor_feedback(payload: AdvisorFeedbackRequest, user: User = Depends(
     notify(db, payload.student_id, f"Nhận xét từ cố vấn {user.full_name}", payload.content.strip()[:180], "ADVISOR", "/student/analysis")
     log_audit(db, "ADVISOR_FEEDBACK", user.id, user.username, "student", str(payload.student_id))
     return {"ok": True}
+
+
+# --- Phase 21: Lecturer AI Analytics & Early Warning (OWN classes only!) ---
+@router.get("/lecturer/analytics")
+def lecturer_analytics(user: User = Depends(require_lecturer), db: Session = Depends(get_db)):
+    stmt = select(Classroom)
+    if user.role != "ADMIN":
+        stmt = stmt.where(Classroom.lecturer_id == user.id)
+    classes = db.scalars(stmt).all()
+
+    class_stats = []
+    student_ids: set[int] = set()
+    all_scores: list[float] = []
+    risk_counts = {"high": 0, "watch": 0, "stable": 0, "no_data": 0, "ood": 0}
+    declining_count = 0
+
+    for cls in classes:
+        member_ids = [
+            m.student_id
+            for m in db.scalars(
+                select(ClassMember).where(ClassMember.class_id == cls.id, ClassMember.status == "APPROVED")
+            ).all()
+        ]
+        cls_scores = []
+        cls_risk = 0
+        for sid in member_ids:
+            student_ids.add(sid)
+            assessments = db.scalars(
+                select(Assessment).where(Assessment.user_id == sid).order_by(Assessment.created_at.desc()).limit(2)
+            ).all()
+            if not assessments:
+                risk_counts["no_data"] += 1
+                continue
+            latest = assessments[0]
+            cls_scores.append(latest.g2)
+            all_scores.append(latest.g2)
+            if latest.out_of_distribution:
+                risk_counts["ood"] += 1
+            if latest.risk_score >= 50 or latest.failures >= 3:
+                risk_counts["high"] += 1
+                cls_risk += 1
+            elif latest.risk_score >= 25:
+                risk_counts["watch"] += 1
+            else:
+                risk_counts["stable"] += 1
+            if latest.g2 < latest.g1 or (len(assessments) >= 2 and assessments[0].risk_score > assessments[1].risk_score):
+                declining_count += 1
+
+        class_stats.append({
+            "class_id": cls.id,
+            "code": cls.code,
+            "name": cls.name,
+            "student_count": len(member_ids),
+            "avg_score": round(sum(cls_scores) / len(cls_scores), 2) if cls_scores else None,
+            "at_risk_count": cls_risk,
+        })
+
+    return {
+        "total_classes": len(classes),
+        "total_students": len(student_ids),
+        "avg_score": round(sum(all_scores) / len(all_scores), 2) if all_scores else None,
+        "declining_students": declining_count,
+        "risk_counts": risk_counts,
+        "class_comparison": class_stats,
+    }
+
+
+@router.get("/lecturer/early-warning")
+def lecturer_early_warning(
+    risk_filter: str = "ALL",  # ALL | HIGH | WATCH | STABLE | NO_DATA | OOD
+    user: User = Depends(require_lecturer),
+    db: Session = Depends(get_db),
+):
+    stmt = select(Classroom)
+    if user.role != "ADMIN":
+        stmt = stmt.where(Classroom.lecturer_id == user.id)
+    classes = db.scalars(stmt).all()
+
+    rows = []
+    for cls in classes:
+        members = db.execute(
+            select(ClassMember, User)
+            .join(User, User.id == ClassMember.student_id)
+            .where(ClassMember.class_id == cls.id, ClassMember.status == "APPROVED")
+        ).all()
+        for _, stu in members:
+            sp = db.scalar(select(StudentProfile).where(StudentProfile.user_id == stu.id))
+            assessments = db.scalars(
+                select(Assessment).where(Assessment.user_id == stu.id).order_by(Assessment.created_at.desc()).limit(2)
+            ).all()
+            latest = assessments[0] if assessments else None
+
+            if not latest:
+                bucket = "NO_DATA"
+            elif latest.risk_score >= 50 or latest.failures >= 3:
+                bucket = "HIGH"
+            elif latest.risk_score >= 25:
+                bucket = "WATCH"
+            else:
+                bucket = "STABLE"
+
+            if risk_filter == "OOD" and (not latest or not latest.out_of_distribution):
+                continue
+            if risk_filter in ("HIGH", "WATCH", "STABLE", "NO_DATA") and bucket != risk_filter:
+                continue
+
+            trend = "Chưa rõ"
+            if latest:
+                if latest.g2 < latest.g1:
+                    trend = "Giảm điểm"
+                elif latest.g2 > latest.g1:
+                    trend = "Tiến bộ"
+                else:
+                    trend = "Ổn định"
+
+            rows.append({
+                "student_id": stu.id,
+                "student_code": sp.student_code if sp and sp.student_code else stu.username.upper(),
+                "full_name": stu.full_name,
+                "email": stu.email,
+                "class_id": cls.id,
+                "class_code": cls.code,
+                "class_name": cls.name,
+                "subject_name": latest.subject_name if latest else "Chưa đánh giá",
+                "current_score": latest.g2 if latest else None,
+                "g1": latest.g1 if latest else None,
+                "failures": latest.failures if latest else 0,
+                "risk_score": latest.risk_score if latest else None,
+                "risk_level": latest.risk_level if latest else "Chưa đủ dữ liệu",
+                "bucket": bucket,
+                "out_of_distribution": bool(latest.out_of_distribution) if latest else False,
+                "trend": trend,
+                "analyzed_at": latest.created_at.isoformat() if latest else None,
+                "factors": latest.factors if latest else [],
+                "assessment_id": latest.id if latest else None,
+            })
+
+    rows.sort(key=lambda r: (r["risk_score"] is None, -(r["risk_score"] or -1)))
+    return rows
+
+
+@router.post("/lecturer/early-warning/notify")
+def lecturer_send_support(
+    payload: AdvisorFeedbackRequest,
+    escalate_advisor: bool = False,
+    user: User = Depends(require_lecturer),
+    db: Session = Depends(get_db),
+):
+    # Verify student belongs to a class managed by this lecturer
+    if user.role != "ADMIN":
+        allowed = db.scalar(
+            select(ClassMember.id)
+            .join(Classroom, Classroom.id == ClassMember.class_id)
+            .where(Classroom.lecturer_id == user.id, ClassMember.student_id == payload.student_id)
+            .limit(1)
+        )
+        if not allowed:
+            raise HTTPException(403, "Sinh viên này không thuộc lớp học bạn phụ trách.")
+
+    db.add(Feedback(
+        sender_id=user.id,
+        student_id=payload.student_id,
+        assessment_id=payload.assessment_id,
+        category="LECTURER",
+        content=payload.content.strip(),
+        suggested_action=payload.suggested_action.strip(),
+    ))
+    notify(
+        db, payload.student_id,
+        f"Nhận xét từ giảng viên {user.full_name}",
+        payload.content.strip()[:180],
+        "LECTURER", "/student/analysis",
+    )
+    escalated = 0
+    if escalate_advisor:
+        advisors = db.scalars(
+            select(AdvisorAssignment.advisor_id).where(AdvisorAssignment.student_id == payload.student_id)
+        ).all()
+        for aid in advisors:
+            notify(
+                db, aid,
+                f"Giảng viên {user.full_name} chuyển cảnh báo học tập",
+                f"Đề nghị cố vấn hỗ trợ sinh viên #{payload.student_id}: {payload.content.strip()[:140]}",
+                "ALERT", "/advisor",
+            )
+            escalated += 1
+    log_audit(db, "LECTURER_SUPPORT_SEND", user.id, user.username, "student", str(payload.student_id), {"escalated": escalated})
+    return {"ok": True, "escalated_advisors": escalated}
+
+
+# --- Phase 22: Advisor Support Plans (DB-persisted, strict assignment scope) ---
+def _serialize_support_plan(sp: SupportPlan, stu: User | None) -> dict:
+    return {
+        "id": sp.id,
+        "advisor_id": sp.advisor_id,
+        "student_id": sp.student_id,
+        "student_name": stu.full_name if stu else f"#{sp.student_id}",
+        "title": sp.title,
+        "goal": sp.goal,
+        "action_steps": sp.action_steps,
+        "priority": sp.priority,
+        "status": sp.status,
+        "baseline_risk": sp.baseline_risk,
+        "current_risk": sp.current_risk,
+        "next_review_date": sp.next_review_date.isoformat() if sp.next_review_date else None,
+        "outcome_note": sp.outcome_note,
+        "created_at": sp.created_at.isoformat(),
+        "updated_at": sp.updated_at.isoformat(),
+    }
+
+
+@router.get("/advisor/support-plans")
+def list_support_plans(user: User = Depends(require_advisor), db: Session = Depends(get_db)):
+    stmt = select(SupportPlan)
+    if user.role != "ADMIN":
+        stmt = stmt.where(SupportPlan.advisor_id == user.id)
+    rows = db.scalars(stmt.order_by(SupportPlan.updated_at.desc())).all()
+    users_map = {u.id: u for u in db.scalars(select(User)).all()}
+    result = []
+    for sp in rows:
+        latest_a = db.scalar(
+            select(Assessment).where(Assessment.user_id == sp.student_id).order_by(Assessment.created_at.desc()).limit(1)
+        )
+        if latest_a:
+            sp.current_risk = latest_a.risk_score
+        result.append(_serialize_support_plan(sp, users_map.get(sp.student_id)))
+    return result
+
+
+@router.post("/advisor/support-plans")
+def create_support_plan(payload: SupportPlanCreateRequest, user: User = Depends(require_advisor), db: Session = Depends(get_db)):
+    if user.role != "ADMIN":
+        assigned = db.scalar(select(AdvisorAssignment).where(
+            AdvisorAssignment.advisor_id == user.id, AdvisorAssignment.student_id == payload.student_id
+        ))
+        if not assigned:
+            raise HTTPException(403, "Bạn không phụ trách sinh viên này.")
+    latest_a = db.scalar(
+        select(Assessment).where(Assessment.user_id == payload.student_id).order_by(Assessment.created_at.desc()).limit(1)
+    )
+    sp = SupportPlan(
+        advisor_id=user.id,
+        student_id=payload.student_id,
+        title=payload.title.strip(),
+        goal=payload.goal.strip(),
+        action_steps=payload.action_steps.strip(),
+        priority=payload.priority,
+        status="IN_PROGRESS",
+        baseline_risk=latest_a.risk_score if latest_a else None,
+        current_risk=latest_a.risk_score if latest_a else None,
+        next_review_date=payload.next_review_date,
+    )
+    db.add(sp)
+    db.flush()
+    notify(db, payload.student_id, f"Kế hoạch hỗ trợ mới từ cố vấn {user.full_name}", sp.title, "ADVISOR", "/student/dashboard")
+    log_audit(db, "SUPPORT_PLAN_CREATE", user.id, user.username, "support_plan", str(sp.id))
+    return _serialize_support_plan(sp, db.get(User, payload.student_id))
+
+
+@router.put("/advisor/support-plans/{plan_id}")
+def update_support_plan(
+    plan_id: int,
+    payload: SupportPlanUpdateRequest,
+    user: User = Depends(require_advisor),
+    db: Session = Depends(get_db),
+):
+    sp = db.get(SupportPlan, plan_id)
+    if not sp:
+        raise HTTPException(404, "Không tìm thấy kế hoạch hỗ trợ.")
+    if user.role != "ADMIN" and sp.advisor_id != user.id:
+        raise HTTPException(403, "Không có quyền cập nhật kế hoạch này.")
+    for field, val in payload.model_dump(exclude_none=True).items():
+        setattr(sp, field, val)
+    db.flush()
+    log_audit(db, "SUPPORT_PLAN_UPDATE", user.id, user.username, "support_plan", str(sp.id), {"status": sp.status})
+    return _serialize_support_plan(sp, db.get(User, sp.student_id))

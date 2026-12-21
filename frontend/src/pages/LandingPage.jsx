@@ -122,25 +122,29 @@ export default function LandingPage() {
       </header>
 
       {/* Hero */}
-      <section className="relative overflow-hidden bg-slate-50/70 dark:bg-slate-900/40 border-b border-slate-100 dark:border-slate-800/80">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-16 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+      <section className="relative overflow-hidden bg-[#f7f8fc] dark:bg-slate-950 border-b border-slate-200/70 dark:border-slate-800/80">
+        <div className="absolute inset-0 bg-grid-light dark:bg-grid-dark pointer-events-none" />
+        <div className="absolute -top-32 right-0 w-[460px] h-[460px] rounded-full bg-brand-500/10 dark:bg-brand-500/15 blur-3xl pointer-events-none" />
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 py-16 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           <div className="lg:col-span-6 space-y-6">
-            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-50 dark:bg-brand-900/40 text-brand-700 dark:text-brand-300 text-xs font-semibold border border-brand-100 dark:border-brand-800">
+            <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white dark:bg-slate-900 text-brand-700 dark:text-brand-300 text-xs font-semibold border border-brand-200/80 dark:border-brand-800 shadow-xs">
               <GraduationCap className="w-3.5 h-3.5" />
               Đề tài 13 · INT14151 · Hỗ trợ mọi trường & ngành học
             </span>
-            <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight leading-[1.15] text-slate-900 dark:text-white">
+            <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight leading-[1.12] text-slate-900 dark:text-white">
               Hiểu năng lực,{" "}
-              <span className="text-brand-600 dark:text-brand-400">định hướng tương lai.</span>
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-600 to-teal-600 dark:from-brand-400 dark:to-teal-400">
+                định hướng tương lai.
+              </span>
             </h1>
             <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
               StudyPath AI giúp sinh viên quản lý môn học, theo dõi GPA, phân tích nguy cơ học tập bằng Học máy nội bộ và xây dựng lộ trình ôn tập khả thi theo đúng lịch trình cá nhân.
             </p>
             <div className="flex flex-wrap gap-3">
-              <Link to="/register" className="btn-primary px-6 py-3 text-base">
+              <Link to="/register" className="btn-primary px-6 py-3 text-sm sm:text-base">
                 Đăng ký miễn phí <ArrowRight className="w-4 h-4" />
               </Link>
-              <Link to="/login" className="btn-secondary px-6 py-3 text-base">
+              <Link to="/login" className="btn-secondary px-6 py-3 text-sm sm:text-base">
                 Trải nghiệm bản demo
               </Link>
             </div>
@@ -151,47 +155,51 @@ export default function LandingPage() {
             </div>
           </div>
 
-          {/* Interactive-style Preview Dashboard Mockup (clearly labeled as preview) */}
+          {/* Refined Preview Dashboard Mockup */}
           <div className="lg:col-span-6">
-            <div className="card p-5 shadow-card border-slate-200 dark:border-slate-800 space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-                <div className="flex items-center gap-2">
-                  <div className="w-2.5 h-2.5 rounded-full bg-rose-400" />
-                  <div className="w-2.5 h-2.5 rounded-full bg-amber-400" />
-                  <div className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
-                </div>
-                <span className="text-[11px] font-medium text-slate-400">Minh họa giao diện bảng điều khiển</span>
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                <div className="rounded-xl bg-brand-50 dark:bg-brand-900/30 p-3">
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">GPA mục tiêu</p>
-                  <p className="text-lg font-extrabold text-brand-700 dark:text-brand-300 mt-0.5">Tự cấu hình</p>
-                </div>
-                <div className="rounded-xl bg-emerald-50 dark:bg-emerald-900/30 p-3">
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Danh mục mẫu</p>
-                  <p className="text-lg font-extrabold text-emerald-700 dark:text-emerald-300 mt-0.5">56 môn</p>
-                </div>
-                <div className="rounded-xl bg-slate-100 dark:bg-slate-800 p-3">
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Mô hình ML</p>
-                  <p className="text-lg font-extrabold text-slate-800 dark:text-slate-100 mt-0.5">4 phương pháp</p>
-                </div>
-              </div>
-              <div className="space-y-2.5">
-                {[
-                  { name: "Quản lý môn học đa ngành", tag: "16 nhóm ngành", pct: "w-11/12", color: "bg-brand-500" },
-                  { name: "Lập lộ trình theo ngày thi", tag: "Tùy chỉnh", pct: "w-4/5", color: "bg-emerald-500" },
-                  { name: "Cảnh báo sớm & Cố vấn", tag: "Theo dõi", pct: "w-3/5", color: "bg-amber-500" },
-                ].map((row) => (
-                  <div key={row.name} className="rounded-xl border border-slate-100 dark:border-slate-800 p-3">
-                    <div className="flex justify-between text-xs font-semibold mb-2">
-                      <span>{row.name}</span>
-                      <span className="text-slate-400">{row.tag}</span>
-                    </div>
-                    <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                      <div className={`h-full rounded-full ${row.color} ${row.pct}`} />
-                    </div>
+            <div className="rounded-3xl bg-slate-950 p-2 shadow-2xl ring-1 ring-slate-900/10 dark:ring-white/10">
+              <div className="rounded-2xl bg-white dark:bg-slate-900 p-5 space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-2.5 h-2.5 rounded-full bg-rose-400" />
+                    <div className="w-2.5 h-2.5 rounded-full bg-amber-400" />
+                    <div className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
                   </div>
-                ))}
+                  <span className="text-[11px] font-semibold text-slate-400 bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 rounded-full">
+                    study-path.local / dashboard
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="rounded-xl bg-brand-50/80 dark:bg-brand-950/50 border border-brand-100 dark:border-brand-900/60 p-3">
+                    <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Danh mục mẫu</p>
+                    <p className="text-lg font-extrabold text-brand-700 dark:text-brand-300 mt-0.5">56 môn</p>
+                  </div>
+                  <div className="rounded-xl bg-emerald-50/80 dark:bg-emerald-950/50 border border-emerald-100 dark:border-emerald-900/60 p-3">
+                    <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Câu hỏi kiểm tra</p>
+                    <p className="text-lg font-extrabold text-emerald-700 dark:text-emerald-300 mt-0.5">112 câu</p>
+                  </div>
+                  <div className="rounded-xl bg-slate-100/80 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 p-3">
+                    <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Mô hình ML</p>
+                    <p className="text-lg font-extrabold text-slate-800 dark:text-slate-100 mt-0.5">4 phương pháp</p>
+                  </div>
+                </div>
+                <div className="space-y-2.5">
+                  {[
+                    { name: "Quản lý môn học đa ngành", tag: "16 nhóm ngành", pct: "w-11/12", color: "bg-brand-600" },
+                    { name: "Lập lộ trình theo ngày thi", tag: "Tự kiểm tra quỹ giờ", pct: "w-4/5", color: "bg-teal-500" },
+                    { name: "Cảnh báo sớm & Cố vấn", tag: "Phân quyền 4 vai trò", pct: "w-3/4", color: "bg-amber-500" },
+                  ].map((row) => (
+                    <div key={row.name} className="rounded-xl border border-slate-100 dark:border-slate-800 p-3 bg-slate-50/50 dark:bg-slate-800/30">
+                      <div className="flex justify-between text-xs font-semibold mb-2">
+                        <span>{row.name}</span>
+                        <span className="text-slate-400 font-medium">{row.tag}</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-slate-200/70 dark:bg-slate-800 overflow-hidden">
+                        <div className={`h-full rounded-full ${row.color} ${row.pct}`} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           </div>

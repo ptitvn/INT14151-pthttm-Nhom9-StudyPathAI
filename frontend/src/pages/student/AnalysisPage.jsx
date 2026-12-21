@@ -1,18 +1,25 @@
 import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import {
-  Activity,
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  BrainCircuit,
   CheckCircle2,
   HelpCircle,
   History,
   Info,
   Lightbulb,
+  Printer,
+  SlidersHorizontal,
+  Sparkles,
   TrendingUp,
 } from "lucide-react";
 import {
+  Bar,
+  BarChart,
   CartesianGrid,
+  Cell,
   Line,
   LineChart,
   ResponsiveContainer,
@@ -21,15 +28,14 @@ import {
   YAxis,
 } from "recharts";
 import { apiFetch, formatDateTime, STUDYTIME_LABELS } from "../../services/api";
-import { RiskBadge } from "../../components/ui/Components";
+import { Modal, RiskBadge } from "../../components/ui/Components";
 import { useToast } from "../../contexts/ToastContext";
 
 const STEPS = [
   { id: 1, label: "Môn học" },
   { id: 2, label: "Kết quả" },
   { id: 3, label: "Thói quen" },
-  { id: 4, label: "Mục tiêu" },
-  { id: 5, label: "Kết quả AI" },
+  { id: 4, label: "Xác nhận" },
 ];
 
 export default function AnalysisPage() {
@@ -40,6 +46,7 @@ export default function AnalysisPage() {
   const [latest, setLatest] = useState(null);
   const [recs, setRecs] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [howOpen, setHowOpen] = useState(false);
 
   const [form, setForm] = useState({
     subject_id: "",
@@ -95,9 +102,8 @@ export default function AnalysisPage() {
       });
       setLatest(res.assessment);
       setRecs(res.recommendations || []);
-      setStep(5);
       showToast(
-        res.plan ? `Đã phân tích và tạo lộ trình "${res.plan.title}"!` : "Đã hoàn tất phân tích năng lực!",
+        res.plan ? `Đã phân tích và tạo lộ trình "${res.plan.title}"!` : "Đã hoàn tất phân tích bằng AI!",
         "success"
       );
       loadHistory();
@@ -119,34 +125,74 @@ export default function AnalysisPage() {
 
   const prev = history.length > 1 && latest?.id === history[0]?.id ? history[1] : null;
   const scaleMax = { SCALE_4: 4, SCALE_10: 10, SCALE_20: 20, SCALE_100: 100 }[form.grade_scale] || 10;
+  const explain = latest?.explainability;
+  const localChart = (explain?.local_contributions || []).map((c) => ({
+    name: c.feature,
+    label: c.label,
+    val: c.contribution,
+    color: c.direction === "increase_risk" ? "#f43f5e" : c.direction === "decrease_risk" ? "#10b981" : "#64748b",
+  }));
 
   return (
     <div className="space-y-6">
-      {/* Stepper Header */}
-      <div className="card p-4">
+      {/* AI Overview Banner */}
+      <div className="card p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-brand-200/70 dark:border-brand-900/60">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <span className="badge bg-brand-50 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300">
+              <BrainCircuit className="w-3.5 h-3.5" /> Trung tâm Phân tích AI
+            </span>
+            {latest && (
+              <span className="text-xs text-slate-400">
+                Đánh giá gần nhất: {formatDateTime(latest.created_at)}
+              </span>
+            )}
+          </div>
+          <h2 className="text-xl font-extrabold">Phân tích năng lực bằng AI</h2>
+          <p className="text-xs text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">
+            Hệ thống sử dụng mô hình học máy để phân tích kết quả và thói quen học tập, ước tính nguy cơ chưa đạt môn và đề xuất kế hoạch cải thiện.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button type="button" onClick={() => setHowOpen(true)} className="btn-secondary py-2 text-xs">
+            <HelpCircle className="w-4 h-4 text-brand-600" /> AI hoạt động như thế nào?
+          </button>
+          <Link to="/student/simulator" className="btn-secondary py-2 text-xs">
+            <SlidersHorizontal className="w-4 h-4 text-teal-600" /> Mô phỏng cải thiện
+          </Link>
+          {latest && (
+            <button type="button" onClick={() => window.print()} className="btn-secondary py-2 text-xs">
+              <Printer className="w-4 h-4" /> In / Xuất PDF
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* 4-Step Stepper */}
+      <div className="card p-3.5">
         <div className="flex items-center justify-between gap-2 overflow-x-auto">
           {STEPS.map((st, idx) => {
             const active = step === st.id;
-            const done = step > st.id || (st.id === 5 && Boolean(latest));
+            const done = step > st.id;
             return (
               <React.Fragment key={st.id}>
                 <button
                   type="button"
-                  onClick={() => (st.id < 5 || latest ? setStep(st.id) : null)}
+                  onClick={() => setStep(st.id)}
                   className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${
                     active
                       ? "bg-brand-600 text-white"
                       : done
                         ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
-                        : "text-slate-400"
+                        : "text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
                   }`}
                 >
                   <span className="w-5 h-5 rounded-full border border-current flex items-center justify-center text-[11px]">
                     {st.id}
                   </span>
-                  <span className="hidden sm:inline">{st.label}</span>
+                  <span>{st.label}</span>
                 </button>
-                {idx < STEPS.length - 1 && <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800 min-w-[12px]" />}
+                {idx < STEPS.length - 1 && <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800 min-w-[16px]" />}
               </React.Fragment>
             );
           })}
@@ -157,12 +203,12 @@ export default function AnalysisPage() {
         {/* Stepper Form */}
         <form onSubmit={handleSubmit} className="lg:col-span-5 card p-6 space-y-4 h-fit">
           <div>
-            <h2 className="text-lg font-extrabold flex items-center gap-2">
-              <Activity className="w-5 h-5 text-brand-600" />
-              Đánh giá năng lực (Bước {Math.min(step, 4)}/4)
-            </h2>
-            <p className="text-xs text-slate-500 mt-1">
-              Hỗ trợ mọi môn học, thang điểm 4/10/20/100 và <strong>không giới hạn cứng số lần chưa đạt</strong>.
+            <h3 className="text-base font-extrabold flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-brand-600" />
+              Bước {step}/4: {STEPS[step - 1].label}
+            </h3>
+            <p className="text-[11px] text-slate-500 mt-1">
+              * Các trường gắn nhãn <strong>[ML]</strong> được đưa trực tiếp vào mô hình học máy; các trường còn lại phục vụ khuyến nghị & lập lịch.
             </p>
           </div>
 
@@ -196,13 +242,8 @@ export default function AnalysisPage() {
                 <label className="label-text">Chủ đề còn yếu / muốn cải thiện</label>
                 <input className="input-field" value={form.topic_name} onChange={(e) => setForm({ ...form, topic_name: e.target.value })} />
               </div>
-            </div>
-          )}
-
-          {step === 2 && (
-            <div className="space-y-3">
               <div>
-                <label className="label-text">Thang điểm đang sử dụng</label>
+                <label className="label-text">Thang điểm</label>
                 <select className="input-field" value={form.grade_scale} onChange={(e) => setForm({ ...form, grade_scale: e.target.value })}>
                   <option value="SCALE_10">Thang điểm 10</option>
                   <option value="SCALE_4">Thang điểm 4</option>
@@ -210,32 +251,30 @@ export default function AnalysisPage() {
                   <option value="SCALE_100">Thang điểm 100</option>
                 </select>
               </div>
+            </div>
+          )}
+
+          {step === 2 && (
+            <div className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="label-text">Điểm đợt 1 (0–{scaleMax})</label>
+                  <label className="label-text">Điểm đợt 1 [ML] (0–{scaleMax})</label>
                   <input required type="number" step="0.1" min={0} max={scaleMax} className="input-field" value={form.g1} onChange={(e) => setForm({ ...form, g1: e.target.value })} />
                 </div>
                 <div>
-                  <label className="label-text">Điểm giữa kỳ / đợt 2</label>
+                  <label className="label-text">Điểm đợt 2 / GK [ML]</label>
                   <input required type="number" step="0.1" min={0} max={scaleMax} className="input-field" value={form.g2} onChange={(e) => setForm({ ...form, g2: e.target.value })} />
                 </div>
               </div>
-              <div>
-                <label className="label-text">Số lần chưa đạt trước đây (số nguyên ≥ 0)</label>
-                <input
-                  required
-                  type="number"
-                  step={1}
-                  min={0}
-                  className="input-field"
-                  value={form.failures}
-                  onChange={(e) => setForm({ ...form, failures: e.target.value })}
-                />
-                {Number(form.failures) > 3 && (
-                  <p className="text-[11px] text-amber-600 mt-1">
-                    Giá trị {form.failures} vượt miền huấn luyện UCI (0–3). Hệ thống vẫn lưu nguyên {form.failures} và sẽ bật cảnh báo rõ ràng.
-                  </p>
-                )}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="label-text">Tỷ lệ chuyên cần (%)</label>
+                  <input type="number" min={0} max={100} className="input-field" value={form.attendance_rate} onChange={(e) => setForm({ ...form, attendance_rate: e.target.value })} />
+                </div>
+                <div>
+                  <label className="label-text">Hoàn thành bài tập (%)</label>
+                  <input type="number" min={0} max={100} className="input-field" value={form.assignment_completion} onChange={(e) => setForm({ ...form, assignment_completion: e.target.value })} />
+                </div>
               </div>
             </div>
           )}
@@ -243,35 +282,45 @@ export default function AnalysisPage() {
           {step === 3 && (
             <div className="space-y-3">
               <div>
-                <label className="label-text">Thời gian tự học mỗi tuần</label>
+                <label className="label-text">Thời gian tự học hàng tuần [ML]</label>
                 <select className="input-field" value={form.studytime} onChange={(e) => setForm({ ...form, studytime: Number(e.target.value) })}>
                   {Object.entries(STUDYTIME_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                 </select>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="label-text">Số buổi vắng học</label>
-                  <input type="number" step={1} min={0} className="input-field" value={form.absences} onChange={(e) => setForm({ ...form, absences: e.target.value })} />
+                  <label className="label-text">Số lần chưa đạt trước [ML]</label>
+                  <input required type="number" step={1} min={0} className="input-field" value={form.failures} onChange={(e) => setForm({ ...form, failures: e.target.value })} />
                 </div>
                 <div>
-                  <label className="label-text">Tỷ lệ hoàn thành BT (%)</label>
-                  <input type="number" min={0} max={100} className="input-field" value={form.assignment_completion} onChange={(e) => setForm({ ...form, assignment_completion: e.target.value })} />
+                  <label className="label-text">Số buổi nghỉ học [ML]</label>
+                  <input type="number" step={1} min={0} className="input-field" value={form.absences} onChange={(e) => setForm({ ...form, absences: e.target.value })} />
                 </div>
               </div>
+              {Number(form.failures) > 3 && (
+                <p className="text-[11px] text-amber-600">
+                  Giá trị {form.failures} vượt miền huấn luyện UCI (0–3). Hệ thống vẫn lưu nguyên {form.failures} và bật cảnh báo rõ ràng.
+                </p>
+              )}
             </div>
           )}
 
-          {(step === 4 || step === 5) && (
+          {step === 4 && (
             <div className="space-y-3">
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs space-y-1">
+                <p><strong>Môn học:</strong> {form.subject_name} ({form.topic_name})</p>
+                <p><strong>Điểm [ML]:</strong> Đợt 1 = {form.g1} · Đợt 2 = {form.g2} ({form.grade_scale})</p>
+                <p><strong>Thói quen [ML]:</strong> {STUDYTIME_LABELS[form.studytime]} · Vắng {form.absences} buổi · Chưa đạt {form.failures} lần</p>
+              </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="label-text">Thời lượng lộ trình (ngày)</label>
+                  <label className="label-text">Thời lượng lộ trình</label>
                   <select className="input-field" value={form.duration_days} onChange={(e) => setForm({ ...form, duration_days: Number(e.target.value) })}>
                     <option value={7}>7 ngày</option>
                     <option value={14}>14 ngày</option>
                     <option value={30}>30 ngày</option>
-                    <option value={56}>8 tuần (56 ngày)</option>
-                    <option value={84}>12 tuần (84 ngày)</option>
+                    <option value={56}>8 tuần</option>
+                    <option value={84}>12 tuần</option>
                   </select>
                 </div>
                 <div>
@@ -281,21 +330,17 @@ export default function AnalysisPage() {
               </div>
               <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
                 <input type="checkbox" checked={form.create_plan} onChange={(e) => setForm({ ...form, create_plan: e.target.checked })} className="accent-brand-600 w-4 h-4" />
-                Tự động tạo lộ trình học tập sau khi phân tích
+                Tự động tạo lộ trình học tập từ kết quả AI
               </label>
             </div>
           )}
 
           <div className="flex items-center justify-between gap-2 pt-2">
-            {step > 1 && step < 5 ? (
+            {step > 1 ? (
               <button type="button" onClick={() => setStep(step - 1)} className="btn-secondary">
                 <ArrowLeft className="w-4 h-4" /> Quay lại
               </button>
-            ) : (
-              <button type="button" onClick={() => setStep(1)} className="btn-secondary text-xs">
-                Bước đầu
-              </button>
-            )}
+            ) : <span />}
 
             {step < 4 ? (
               <button type="button" onClick={() => setStep(step + 1)} className="btn-primary">
@@ -303,17 +348,17 @@ export default function AnalysisPage() {
               </button>
             ) : (
               <button type="submit" disabled={busy} className="btn-primary">
-                {busy ? "Đang phân tích..." : "Phân tích năng lực ngay"} <ArrowRight className="w-4 h-4" />
+                {busy ? "Đang phân tích dữ liệu..." : "Phân tích bằng AI"} <ArrowRight className="w-4 h-4" />
               </button>
             )}
           </div>
         </form>
 
-        {/* Student-Friendly Result View (NO ML technical internals!) */}
+        {/* AI Result & Local Explainability */}
         <div className="lg:col-span-7 space-y-5">
           {!latest ? (
             <div className="card p-10 text-center text-slate-500 text-sm">
-              Hoàn thành các bước bên trái để xem kết quả đánh giá năng lực, điểm mạnh, điểm yếu và giải thích chi tiết.
+              Hoàn thành 4 bước bên trái để xem kết quả dự đoán, giải thích cục bộ từng yếu tố và gợi ý cải thiện.
             </div>
           ) : (
             <>
@@ -327,12 +372,10 @@ export default function AnalysisPage() {
                   <RiskBadge level={latest.risk_level} score={latest.risk_score} />
                 </div>
 
-                {/* Progress Bar Visualization */}
+                {/* Progress Bar */}
                 <div className="space-y-1.5">
                   <div className="flex justify-between text-xs font-semibold">
-                    <span>
-                      Chỉ số rủi ro tham khảo{latest.out_of_distribution ? " (ngoài miền huấn luyện)" : ""}
-                    </span>
+                    <span>Chỉ số rủi ro tham khảo{latest.out_of_distribution ? " (ngoài miền huấn luyện)" : ""}</span>
                     <span>{latest.risk_score}%</span>
                   </div>
                   <div className="h-3 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
@@ -349,7 +392,7 @@ export default function AnalysisPage() {
                   </div>
                   {latest.failures >= 3 && latest.risk_score < 50 && (
                     <p className="text-[11px] text-rose-600 dark:text-rose-400">
-                      Lưu ý: Mức cảnh báo được nâng lên <strong>Cần hỗ trợ</strong> theo quy tắc học vụ do bạn có {latest.failures} lần chưa đạt trước đây (ngay cả khi xác suất tham khảo từ mô hình ML thấp).
+                      Lưu ý: Mức cảnh báo được nâng lên <strong>Cần hỗ trợ</strong> theo quy tắc học vụ do bạn có {latest.failures} lần chưa đạt trước đây.
                     </p>
                   )}
                   {prev && (
@@ -378,15 +421,51 @@ export default function AnalysisPage() {
                   </div>
                 )}
 
-                {/* Explainability Block */}
-                <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 p-4 space-y-2">
-                  <h4 className="text-xs font-bold uppercase text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
-                    <HelpCircle className="w-4 h-4 text-brand-600" /> Vì sao hệ thống đưa ra kết quả này?
-                  </h4>
-                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                    • <strong>Dự đoán Học máy:</strong> Ước tính từ xu hướng dữ liệu lịch sử dựa trên 5 yếu tố (điểm 2 đợt, mức tự học, số lần chưa đạt, số buổi vắng).<br />
-                    • <strong>Quy tắc học vụ:</strong> Tự động nâng mức cảnh báo nếu số lần chưa đạt ≥ 3 và phân tích điểm mạnh/yếu.<br />
-                    • <strong>Lộ trình & gợi ý:</strong> Sinh từ thuật toán lập lịch theo quỹ giờ thực tế (không dùng LLM trả phí).
+                {/* Phase 19: Real Local AI Explainability */}
+                <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="text-xs font-bold uppercase text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                      <HelpCircle className="w-4 h-4 text-brand-600" /> Vì sao hệ thống đưa ra kết quả này?
+                    </h4>
+                    <span className="text-[11px] text-slate-500">Đóng góp cục bộ trên hồ sơ của bạn</span>
+                  </div>
+
+                  {localChart.length > 0 && (
+                    <div className="h-44">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={localChart} layout="vertical" margin={{ left: 10, right: 20 }}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                          <XAxis type="number" tick={{ fontSize: 11 }} />
+                          <YAxis type="category" dataKey="name" width={75} tick={{ fontSize: 11 }} />
+                          <Tooltip formatter={(v) => [v, "Đóng góp (log-odds)"]} />
+                          <Bar dataKey="val" radius={[4, 4, 4, 4]} barSize={18}>
+                            {localChart.map((entry, i) => <Cell key={i} fill={entry.color} />)}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  )}
+
+                  {explain?.local_contributions?.length > 0 && (
+                    <ul className="space-y-1 text-xs text-slate-600 dark:text-slate-300">
+                      {explain.local_contributions.map((c) => (
+                        <li key={c.feature} className="flex items-start gap-1.5">
+                          <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${c.direction === "increase_risk" ? "bg-rose-500" : c.direction === "decrease_risk" ? "bg-emerald-500" : "bg-slate-400"}`} />
+                          <span>{c.summary}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  {explain?.decision_rules?.length > 0 && (
+                    <div className="pt-2 border-t border-slate-200/70 dark:border-slate-700 text-xs space-y-1">
+                      <p className="font-semibold text-slate-700 dark:text-slate-200">Đường dẫn quyết định thực tế:</p>
+                      {explain.decision_rules.map((r, i) => <p key={i} className="text-slate-600 dark:text-slate-300">→ {r}</p>)}
+                    </div>
+                  )}
+
+                  <p className="text-[11px] text-slate-500 pt-1">
+                    <strong>Phân biệt minh bạch:</strong> Đóng góp cục bộ (đỏ = tăng rủi ro, xanh = giảm rủi ro) được trích xuất trực tiếp từ mô hình ML; gợi ý ôn tập và lộ trình được tạo bằng quy tắc nghiệp vụ.
                   </p>
                 </div>
 
@@ -410,15 +489,22 @@ export default function AnalysisPage() {
                   </div>
                 </div>
 
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <Link to="/student/simulator" className="btn-primary py-2 text-xs">
+                    <SlidersHorizontal className="w-3.5 h-3.5" /> Mô phỏng cải thiện từ hồ sơ này
+                  </Link>
+                  <Link to="/student/plans" className="btn-secondary py-2 text-xs">Xem lộ trình học tập</Link>
+                </div>
+
                 <p className="text-[11px] text-slate-400 flex items-start gap-1.5">
                   <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                  <span>Chỉ số rủi ro chỉ phản ánh tương quan tham khảo, chưa hiệu chuẩn thành xác suất tuyệt đối và không chứng minh quan hệ nhân quả.</span>
+                  <span>Chỉ số rủi ro phản ánh tương quan dữ liệu lịch sử, chưa hiệu chuẩn thành xác suất tuyệt đối và không chứng minh quan hệ nhân quả.</span>
                 </p>
               </div>
 
               {recs.length > 0 && (
                 <div className="card p-5 space-y-2.5">
-                  <h4 className="text-sm font-bold flex items-center gap-2"><Lightbulb className="w-4 h-4 text-amber-500" /> Gợi ý hành động tiếp theo</h4>
+                  <h4 className="text-sm font-bold flex items-center gap-2"><Lightbulb className="w-4 h-4 text-amber-500" /> Hành động khuyến nghị</h4>
                   {recs.map((r, i) => (
                     <div key={i} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs">
                       <p className="font-bold">{r.title}</p>
@@ -436,13 +522,13 @@ export default function AnalysisPage() {
       {history.length > 0 && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div className="lg:col-span-6 card p-5">
-            <h3 className="text-sm font-bold mb-4 flex items-center gap-2"><TrendingUp className="w-4 h-4 text-brand-600" /> Lịch sử thay đổi điểm & rủi ro</h3>
+            <h3 className="text-sm font-bold mb-4 flex items-center gap-2"><TrendingUp className="w-4 h-4 text-brand-600" /> Biểu đồ tiến bộ qua các lần phân tích</h3>
             <div className="h-56">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={chartData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                   <XAxis dataKey="label" tick={{ fontSize: 12 }} />
-                  <YAxis tick={{ fontSize: 12 }} />
+                  <YAxis domain={[0, 100]} tick={{ fontSize: 12 }} />
                   <Tooltip />
                   <Line type="monotone" dataKey="risk" name="Chỉ số rủi ro (%)" stroke="#f43f5e" strokeWidth={2.5} />
                 </LineChart>
@@ -450,22 +536,19 @@ export default function AnalysisPage() {
             </div>
           </div>
           <div className="lg:col-span-6 card p-5">
-            <h3 className="text-sm font-bold mb-3 flex items-center gap-2"><History className="w-4 h-4 text-brand-600" /> Các lần đánh giá gần đây</h3>
+            <h3 className="text-sm font-bold mb-3 flex items-center gap-2"><History className="w-4 h-4 text-brand-600" /> Lịch sử phân tích gần đây</h3>
             <div className="space-y-2 max-h-56 overflow-y-auto">
               {history.map((item) => (
                 <button
                   key={item.id}
-                  onClick={() => {
-                    setLatest(item);
-                    setStep(5);
-                  }}
+                  onClick={() => setLatest(item)}
                   className={`w-full text-left p-3 rounded-xl border flex items-center justify-between gap-2 transition-colors ${
                     latest?.id === item.id ? "border-brand-500 bg-brand-50/50 dark:bg-brand-900/20" : "border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40"
                   }`}
                 >
                   <div className="min-w-0">
                     <p className="text-sm font-semibold truncate">{item.subject_name}</p>
-                    <p className="text-xs text-slate-400">{formatDateTime(item.created_at)} · Trượt trước: {item.failures}</p>
+                    <p className="text-xs text-slate-400">{formatDateTime(item.created_at)} · Chưa đạt trước: {item.failures}</p>
                   </div>
                   <RiskBadge level={item.risk_level} score={item.risk_score} />
                 </button>
@@ -474,6 +557,27 @@ export default function AnalysisPage() {
           </div>
         </div>
       )}
+
+      {/* Modal: How AI Works */}
+      <Modal open={howOpen} onClose={() => setHowOpen(false)} title="AI hoạt động như thế nào trong StudyPath AI?" maxWidth="max-w-xl">
+        <div className="space-y-3 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+          {[
+            { n: "Bước 1", t: "Thu thập thông tin học tập", d: "Nhận 5 yếu tố cốt lõi: điểm đợt 1, điểm đợt 2, thời gian tự học, số lần chưa đạt và số buổi vắng." },
+            { n: "Bước 2", t: "Kiểm tra & chuẩn hóa", d: "Quy đổi về cùng thang đo và kiểm tra xem dữ liệu có nằm ngoài phạm vi đã huấn luyện (OOD) hay không." },
+            { n: "Bước 3", t: "Mô hình Học máy dự đoán", d: "Mô hình tốt nhất (được chọn từ 4 thuật toán Logistic, Decision Tree, XGBoost, K-Means+Logistic) tính điểm rủi ro nội bộ, không dùng API trả phí." },
+            { n: "Bước 4", t: "Giải thích từng yếu tố", d: "Trích xuất đóng góp cục bộ của từng yếu tố trên đúng hồ sơ của bạn để giải thích vì sao rủi ro cao hay thấp." },
+            { n: "Bước 5", t: "Lập lộ trình & khuyến nghị", d: "Thuật toán lập lịch phân bổ buổi ôn tập khả thi theo ngày thi và gợi ý hành động cụ thể." },
+          ].map((s) => (
+            <div key={s.n} className="flex gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+              <span className="badge bg-brand-600 text-white h-fit">{s.n}</span>
+              <div>
+                <p className="font-bold text-slate-900 dark:text-white">{s.t}</p>
+                <p className="mt-0.5">{s.d}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Modal>
     </div>
   );
 }

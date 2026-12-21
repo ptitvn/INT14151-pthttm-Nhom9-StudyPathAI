@@ -5,6 +5,7 @@ import {
   Award,
   Bell,
   BookOpen,
+  BrainCircuit,
   CalendarDays,
   ChevronDown,
   ChevronLeft,
@@ -21,6 +22,8 @@ import {
   Search,
   Settings,
   Shield,
+  ShieldAlert,
+  SlidersHorizontal,
   Sun,
   UserCircle2,
   Users,
@@ -35,7 +38,8 @@ const NAV_BY_ROLE = {
   STUDENT: [
     { to: "/student/dashboard", icon: LayoutDashboard, label: "Tổng quan" },
     { to: "/student/subjects", icon: BookOpen, label: "Môn học & Điểm" },
-    { to: "/student/analysis", icon: Activity, label: "Phân tích năng lực" },
+    { to: "/student/analysis", icon: BrainCircuit, label: "Phân tích AI" },
+    { to: "/student/simulator", icon: SlidersHorizontal, label: "Mô phỏng cải thiện" },
     { to: "/student/plans", icon: Route, label: "Lộ trình học tập" },
     { to: "/student/schedule", icon: CalendarDays, label: "Lịch & Nhiệm vụ" },
     { to: "/student/quizzes", icon: ClipboardCheck, label: "Kiểm tra & Luyện tập" },
@@ -43,19 +47,20 @@ const NAV_BY_ROLE = {
   ],
   LECTURER: [
     { to: "/lecturer", icon: Users, label: "Lớp học phụ trách" },
+    { to: "/lecturer/early-warning", icon: ShieldAlert, label: "Cảnh báo học tập" },
     { to: "/lecturer/questions", icon: FileQuestion, label: "Ngân hàng câu hỏi" },
     { to: "/student/subjects", icon: BookOpen, label: "Danh mục môn học" },
     { to: "/profile", icon: UserCircle2, label: "Hồ sơ cá nhân" },
   ],
   ADVISOR: [
-    { to: "/advisor", icon: Users, label: "Sinh viên phụ trách" },
+    { to: "/advisor", icon: Users, label: "Cố vấn & Kế hoạch" },
     { to: "/student/subjects", icon: BookOpen, label: "Danh mục môn học" },
     { to: "/profile", icon: UserCircle2, label: "Hồ sơ cá nhân" },
   ],
   ADMIN: [
     { to: "/admin", icon: LayoutDashboard, label: "Tổng quan hệ thống" },
     { to: "/admin/users", icon: Users, label: "Người dùng & Quyền" },
-    { to: "/admin/models", icon: Activity, label: "Quản trị Mô hình AI" },
+    { to: "/admin/models", icon: BrainCircuit, label: "Quản trị Mô hình AI" },
     { to: "/student/subjects", icon: BookOpen, label: "Danh mục môn học" },
     { to: "/lecturer/questions", icon: FileQuestion, label: "Ngân hàng câu hỏi" },
     { to: "/admin/audit", icon: Shield, label: "Nhật ký & Giám sát" },
@@ -66,13 +71,15 @@ const NAV_BY_ROLE = {
 const BREADCRUMBS = {
   "/student/dashboard": "Tổng quan học tập",
   "/student/subjects": "Môn học & Quản lý điểm",
-  "/student/analysis": "Phân tích năng lực",
+  "/student/analysis": "Phân tích AI",
+  "/student/simulator": "Mô phỏng cải thiện (What-If)",
   "/student/plans": "Lộ trình học tập cá nhân hóa",
   "/student/schedule": "Lịch học & Nhiệm vụ",
   "/student/quizzes": "Ngân hàng câu hỏi & Kiểm tra",
-  "/lecturer": "Quản lý lớp học",
+  "/lecturer": "Lớp học phụ trách",
+  "/lecturer/early-warning": "Phân tích lớp & Cảnh báo học tập",
   "/lecturer/questions": "Ngân hàng câu hỏi",
-  "/advisor": "Cố vấn học tập",
+  "/advisor": "Cố vấn & Kế hoạch hỗ trợ",
   "/admin": "Bảng điều khiển Quản trị",
   "/admin/users": "Quản lý người dùng",
   "/admin/models": "Quản trị Mô hình AI (MLOps)",
@@ -162,10 +169,10 @@ export default function AppLayout() {
               to={item.to}
               end={item.to === "/admin" || item.to === "/lecturer" || item.to === "/advisor"}
               className={({ isActive }) =>
-                `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                `relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 ${
                   isActive
-                    ? "bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300"
-                    : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70"
+                    ? "bg-brand-50/90 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300 font-semibold shadow-[inset_0_0_0_1px_rgba(79,70,229,0.14)] dark:shadow-[inset_0_0_0_1px_rgba(99,102,241,0.25)]"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800/70"
                 } ${collapsed ? "justify-center" : ""}`
               }
               title={collapsed ? item.label : undefined}

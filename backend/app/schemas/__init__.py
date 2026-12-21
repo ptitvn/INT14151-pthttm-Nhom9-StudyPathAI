@@ -223,7 +223,60 @@ class QuestionCreateRequest(BaseModel):
     content: str = Field(min_length=3, max_length=2000)
     explanation: str = Field(default="", max_length=2000)
     difficulty: Literal["EASY", "MEDIUM", "HARD"] = "MEDIUM"
+    status: Literal["DRAFT", "PUBLISHED", "ARCHIVED"] = "PUBLISHED"
     options: list[QuestionOptionInput] = Field(min_length=2, max_length=6)
+
+
+class QuestionBulkActionRequest(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=200)
+    action: Literal["PUBLISH", "ARCHIVE", "DRAFT", "DELETE"]
+
+
+class SimulatePointInput(BaseModel):
+    g1: float = Field(ge=0, le=100)
+    g2: float = Field(ge=0, le=100)
+    grade_scale: Literal["SCALE_4", "SCALE_10", "SCALE_20", "SCALE_100"] = "SCALE_10"
+    studytime: int = Field(ge=1, le=4, default=2)
+    failures: int = Field(ge=0, default=0)
+    absences: int = Field(ge=0, default=0)
+
+
+class SimulateRequest(BaseModel):
+    subject_name: str = Field(default="Môn học", max_length=180)
+    baseline: SimulatePointInput
+    simulated: SimulatePointInput
+
+
+class SaveScenarioRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=160)
+    subject_name: str = Field(default="Môn học", max_length=180)
+    baseline: SimulatePointInput
+    simulated: SimulatePointInput
+
+
+class SupportPlanCreateRequest(BaseModel):
+    student_id: int
+    title: str = Field(min_length=2, max_length=200)
+    goal: str = Field(default="", max_length=1500)
+    action_steps: str = Field(default="", max_length=2000)
+    priority: Literal["LOW", "MEDIUM", "HIGH", "URGENT"] = "HIGH"
+    next_review_date: Optional[date] = None
+
+
+class SupportPlanUpdateRequest(BaseModel):
+    title: Optional[str] = Field(default=None, max_length=200)
+    goal: Optional[str] = Field(default=None, max_length=1500)
+    action_steps: Optional[str] = Field(default=None, max_length=2000)
+    priority: Optional[Literal["LOW", "MEDIUM", "HIGH", "URGENT"]] = None
+    status: Optional[Literal["PENDING", "IN_PROGRESS", "MONITORING", "COMPLETED", "CANCELLED"]] = None
+    next_review_date: Optional[date] = None
+    outcome_note: Optional[str] = Field(default=None, max_length=1500)
+
+
+class WeakTopicPlanRequest(BaseModel):
+    topics: list[str] = Field(min_length=1, max_length=20)
+    subject_id: Optional[int] = None
+    subject_name: str = Field(default="Ôn tập chủ đề yếu", max_length=180)
 
 
 class QuizStartRequest(BaseModel):

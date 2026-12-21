@@ -6,11 +6,14 @@ import {
   ArrowRight,
   Award,
   BookOpen,
+  BrainCircuit,
   CalendarDays,
   CheckCircle2,
   Clock,
   Flame,
   Lightbulb,
+  SlidersHorizontal,
+  Sparkles,
   Target,
   TrendingUp,
 } from "lucide-react";
@@ -72,26 +75,56 @@ export default function StudentDashboard() {
 
   return (
     <div className="space-y-6">
-      {/* Greeting Banner */}
-      <div className="card p-6 bg-gradient-to-r from-brand-600 to-brand-700 text-white border-0 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <p className="text-xs uppercase tracking-wider text-brand-100 font-semibold">Không gian học tập cá nhân</p>
-          <h2 className="text-2xl font-extrabold">Xin chào, {data.user.full_name}</h2>
-          <p className="text-sm text-brand-100">
+      {/* Greeting Banner — Refined Dark Editorial Card */}
+      <div className="relative overflow-hidden rounded-2xl bg-slate-950 dark:bg-slate-900 border border-slate-800 p-6 sm:p-7 text-white flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-card">
+        <div className="absolute inset-0 bg-grid-dark opacity-60 pointer-events-none" />
+        <div className="absolute -top-20 -right-16 w-72 h-72 rounded-full bg-brand-600/30 blur-3xl pointer-events-none" />
+        <div className="relative z-10 space-y-1.5">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/10 border border-white/10 text-[11px] font-semibold text-brand-200">
+            Không gian học tập cá nhân
+          </span>
+          <h2 className="text-2xl sm:text-[26px] font-extrabold tracking-tight">Xin chào, {data.user.full_name}</h2>
+          <p className="text-sm text-slate-300">
             {isNew
               ? "Hãy thêm môn học đầu tiên hoặc đánh giá năng lực để nhận lộ trình cá nhân hóa."
               : `Bạn đang theo dõi ${s.total_subjects} môn học (${s.total_credits} tín chỉ) · Chuỗi học ${s.streak_days} ngày liên tục.`}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2 shrink-0">
-          <Link to="/student/analysis" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-brand-700 font-semibold text-sm hover:bg-brand-50 transition-colors">
-            <Activity className="w-4 h-4" /> Phân tích năng lực
+        <div className="relative z-10 flex flex-wrap gap-2.5 shrink-0">
+          <Link to="/student/analysis" className="btn-primary bg-brand-500 hover:bg-brand-400 text-white border-0">
+            <BrainCircuit className="w-4 h-4" /> Phân tích AI
           </Link>
-          <Link to="/student/subjects" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-sm transition-colors">
-            <BookOpen className="w-4 h-4" /> Quản lý môn học
+          <Link to="/student/simulator" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold text-sm transition-colors">
+            <SlidersHorizontal className="w-4 h-4" /> Mô phỏng cải thiện
           </Link>
         </div>
       </div>
+
+      {/* AI Insights (100% real data from DB) */}
+      {(data.ai_insights || []).length > 0 && (
+        <div className="card p-5 space-y-3 border-brand-200/70 dark:border-brand-900/60">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-extrabold flex items-center gap-2 text-brand-700 dark:text-brand-300">
+              <Sparkles className="w-4 h-4" /> AI Insights — Nhận định học tập
+            </h3>
+            <span className="text-[11px] text-slate-400">Tổng hợp từ dữ liệu thực tế của bạn</span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {data.ai_insights.map((ins, i) => (
+              <Link
+                key={i}
+                to={ins.link || "/student/analysis"}
+                className="p-3.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 hover:border-brand-300 dark:hover:border-brand-700 transition-colors"
+              >
+                <p className={`text-xs font-bold ${ins.tone === "danger" ? "text-rose-600" : ins.tone === "success" ? "text-emerald-600" : ins.tone === "warning" ? "text-amber-600" : "text-brand-600"}`}>
+                  {ins.title}
+                </p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">{ins.detail}</p>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
