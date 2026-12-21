@@ -125,7 +125,7 @@ def list_questions(
     subs = {s.id: s for s in db.scalars(select(Subject)).all()}
 
     if not paginated:
-        return [_serialize_question(x, include_answers=show_ans, subject_map=subs) for x in rows[:200]]
+        return [_serialize_question(x, include_answers=show_ans, subject_map=subs) for x in rows]
 
     total = len(rows)
     start = (page - 1) * page_size
