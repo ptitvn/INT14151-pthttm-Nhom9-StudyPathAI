@@ -241,3 +241,127 @@ def test_rbac_lecturer_advisor_admin(client: TestClient):
     models_data = client.get("/api/admin/models").json()
     assert len(models_data["active"]["rows"]) == 4
     assert "study_requests_total" in client.get("/metrics").text
+
+
+def test_v21_question_bank_full_crud_and_snapshot(client: TestClient):
+    assert _login(client, "giangvien").status_code == 200
+
+    # Paginated list + stats from DB
+    page1 = client.get("/api/questions?paginated=true&page=1&page_size=10").json()
+    assert page1["total"] >= 100
+    assert len(page1["items"]) == 10
+    assert page1["stats"]["total"] >= 100
+
+    # Duplicate options must be rejected
+    bad_q = client.post("/api/questions", json={
+        "chapter": "Ch 1", "topic_name": "Kiểm thử", "content": "Câu hỏi trùng đáp án?",
+        "difficulty": "EASY", "status": "PUBLISHED",
+        "options": [{"content": "A", "is_correct": True}, {"content": "a", "is_correct": False}],
+    })
+    assert bad_q.status_code == 400
+
+    # Create valid question
+    created = client.post("/api/questions", json={
+        "chapter": "Chương 9", "topic_name": "Chủ đề Test v2.1",
+        "content": "Nội dung câu hỏi ban đầu cho bài kiểm tra snapshot?",
+        "explanation": "Giải thích gốc",
+        "difficulty": "MEDIUM", "status": "PUBLISHED",
+        "options": [
+            {"content": "Đáp án đúng gốc", "is_correct": True},
+            {"content": "Đáp án sai gốc", "is_correct": False},
+        ],
+    }).json()
+    qid = created["id"]
+    assert created["version"] == 1
+
+    # Similar search excludes self
+    sim = client.get(f"/api/questions/similar?q=Nội dung câu hỏi ban đầu&exclude_id={qid}").json()
+    assert all(item["id"] != qid for item in sim)
+
+    # Duplicate & export & template
+    dup = client.post(f"/api/questions/{qid}/duplicate").json()
+    assert dup["status"] == "DRAFT"
+    assert client.get("/api/questions/export").status_code == 200
+    assert client.get("/api/questions/template").status_code == 200
+
+    # Student takes a quiz containing this topic, then lecturer edits question -> snapshot preserves original!
+    assert _login(client, "sinhvien").status_code == 200
+    started = client.post("/api/quizzes/start", json={"topic_name": "Chủ đề Test v2.1", "question_count": 1}).json()
+    ans_id = started["questions"][0]["options"][0]["id"]
+    sub = client.post(f"/api/quizzes/{started['attempt_id']}/submit", json={"answers": {str(qid): ans_id}}).json()
+    assert sub["total_count"] == 1
+
+    # Lecturer edits question content & version increments
+    assert _login(client, "giangvien").status_code == 200
+    edited = client.put(f"/api/questions/{qid}", json={
+        "chapter": "Chương 9", "topic_name": "Chủ đề Test v2.1",
+        "content": "Nội dung câu hỏi ĐÃ ĐƯỢC CHỈNH SỬA?",
+        "explanation": "Giải thích mới",
+        "difficulty": "HARD", "status": "PUBLISHED",
+        "options": [
+            {"content": "Đáp án mới 1", "is_correct": False},
+            {"content": "Đáp án mới 2", "is_correct": True},
+        ],
+    }).json()
+    assert edited["version"] == 2
+    assert edited["content"] == "Nội dung câu hỏi ĐÃ ĐƯỢC CHỈNH SỬA?"
+
+    # Verify student's submitted attempt snapshot still has original question text!
+    assert _login(client, "sinhvien").status_code == 200
+    att_detail = client.get(f"/api/quizzes/attempts/{started['attempt_id']}").json()
+    assert att_detail["answers"][0]["snapshot"]["content"] == "Nội dung câu hỏi ban đầu cho bài kiểm tra snapshot?"
+
+    # Bulk archive & delete cleanup
+    assert _login(client, "giangvien").status_code == 200
+    bulk = client.post("/api/questions/bulk-action", json={"ids": [dup["id"]], "action": "DELETE"}).json()
+    assert bulk["affected"] == 1
+
+
+def test_v21_explainability_and_what_if_simulator(client: TestClient):
+    assert _login(client, "sinhvien").status_code == 200
+    before_hist = len(client.get("/api/assessments/history").json())
+
+    # What-If simulation must NOT create new assessment
+    sim = client.post("/api/ai/simulate", json={
+        "subject_name": "Giải tích 1",
+        "baseline": {"g1": 4.0, "g2": 3.5, "grade_scale": "SCALE_10", "studytime": 1, "failures": 1, "absences": 8},
+        "simulated": {"g1": 7.5, "g2": 8.0, "grade_scale": "SCALE_10", "studytime": 4, "failures": 0, "absences": 0},
+    }).json()
+    assert sim["baseline"]["risk_score"] > sim["simulated"]["risk_score"]
+    assert sim["delta_risk"] < 0
+    assert len(sim["baseline"]["explainability"]["local_contributions"]) == 5
+    after_hist = len(client.get("/api/assessments/history").json())
+    assert after_hist == before_hist
+
+    # Save & list scenario
+    saved = client.post("/api/ai/scenarios", json={
+        "name": "Kịch bản kiểm thử",
+        "subject_name": "Giải tích 1",
+        "baseline": {"g1": 4.0, "g2": 3.5, "grade_scale": "SCALE_10", "studytime": 1, "failures": 1, "absences": 8},
+        "simulated": {"g1": 7.5, "g2": 8.0, "grade_scale": "SCALE_10", "studytime": 4, "failures": 0, "absences": 0},
+    }).json()
+    assert saved["ok"] is True
+    assert len(client.get("/api/ai/scenarios").json()) >= 1
+
+
+def test_v21_lecturer_early_warning_and_advisor_support_plans(client: TestClient):
+    assert _login(client, "giangvien").status_code == 200
+    an = client.get("/api/lecturer/analytics").json()
+    assert an["total_classes"] >= 1
+    ew = client.get("/api/lecturer/early-warning?risk_filter=ALL").json()
+    assert len(ew) >= 1
+
+    # Advisor creates and updates a persisted SupportPlan
+    assert _login(client, "covan").status_code == 200
+    assigned = client.get("/api/advisor/students").json()
+    sid = assigned[0]["student_id"]
+    plan = client.post("/api/advisor/support-plans", json={
+        "student_id": sid,
+        "title": "Kế hoạch hỗ trợ Giải tích 1",
+        "goal": "Đạt >= 6.0 cuối kỳ",
+        "action_steps": "Họp cố vấn tuần 1, luyện 20 câu trắc nghiệm",
+        "priority": "HIGH",
+    }).json()
+    assert plan["status"] == "IN_PROGRESS"
+    updated = client.put(f"/api/advisor/support-plans/{plan['id']}", json={"status": "MONITORING"}).json()
+    assert updated["status"] == "MONITORING"
