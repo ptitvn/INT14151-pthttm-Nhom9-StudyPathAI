@@ -1,0 +1,1 @@
+"""StudyPath AI Backend Package."""

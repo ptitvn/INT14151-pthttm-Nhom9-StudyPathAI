@@ -1,0 +1,27 @@
+split:
+  test_size: 0.2
+  random_state: 42
+  cv_folds: 5
+  pass_threshold_20: 10
+
+features:
+  core:
+    - G1
+    - G2
+    - studytime
+    - failures
+    - absences
+
+models:
+  decision_tree:
+    max_depth: 4
+    min_samples_leaf: 9
+  xgboost:
+    n_estimators: 45
+    max_depth: 3
+    learning_rate: 0.08
+    subsample: 0.9
+    colsample_bytree: 0.9
+  kmeans_logistic:
+    n_clusters: 3
+    n_init: 10

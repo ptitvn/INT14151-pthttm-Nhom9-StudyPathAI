@@ -1,0 +1,21 @@
+stages:
+  train:
+    cmd: python training/train_all.py
+    deps:
+      - datasets/student-mat.csv
+      - preprocessing/preprocess.py
+      - training/train_all.py
+    params:
+      - params.yaml:
+          - split
+          - models
+    outs:
+      - reports/comparison.csv
+      - reports/model_comparison.png
+      - reports/confusion_matrices.png
+      - reports/roc_curves.png
+      - reports/boxplots_iqr.png
+      - reports/evaluation_report.md
+    metrics:
+      - reports/metrics.json:
+          cache: false

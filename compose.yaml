@@ -2,36 +2,83 @@ services:
   db:
     image: pgvector/pgvector:pg17
     environment:
-      POSTGRES_DB: study
-      POSTGRES_USER: study
-      POSTGRES_PASSWORD: demo_local
-    volumes: ["pg:/var/lib/postgresql/data"]
+      POSTGRES_DB: ${POSTGRES_DB:-study}
+      POSTGRES_USER: ${POSTGRES_USER:-study}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-demo_local}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL","pg_isready -U study -d study"]
-      interval: 3s
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-study} -d ${POSTGRES_DB:-study}"]
+      interval: 5s
       timeout: 5s
-      retries: 25
-  web:
-    image: studypath:local
-    build: .
+      retries: 20
+
+  backend:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.backend
+    image: studypath-backend:local
     environment:
-      DATABASE_URL: postgresql+psycopg://study:demo_local@db/study
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-study}:${POSTGRES_PASSWORD:-demo_local}@db:5432/${POSTGRES_DB:-study}
       PGVECTOR: "1"
+      DEMO: ${DEMO:-1}
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
     depends_on:
       db:
         condition: service_healthy
-    ports: ["127.0.0.1:8000:8000"]
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - uploads_data:/app/uploads
+
+  frontend:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.frontend
+    image: studypath-frontend:local
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:5173:80"
+
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.19.0
+    profiles: ["mlops", "full"]
+    command: mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri sqlite:///mlflow/mlflow.db --default-artifact-root /mlflow/artifacts
+    volumes:
+      - mlflow_data:/mlflow
+    ports:
+      - "127.0.0.1:5000:5000"
+
+  mailpit:
+    image: axllent/mailpit:latest
+    profiles: ["mlops", "full"]
+    ports:
+      - "127.0.0.1:8025:8025"
+
   prometheus:
     image: prom/prometheus:v3.5.0
-    profiles: ["monitor"]
-    volumes: ["./ops/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
-    ports: ["127.0.0.1:9090:9090"]
+    profiles: ["monitor", "full"]
+    volumes:
+      - ./infrastructure/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:9090:9090"
+
   grafana:
     image: grafana/grafana:12.1.0
-    profiles: ["monitor"]
+    profiles: ["monitor", "full"]
     environment:
-      GF_SECURITY_ADMIN_PASSWORD: demo_local
-    volumes: ["./ops/provisioning:/etc/grafana/provisioning:ro","./ops/dashboard:/var/lib/grafana/dashboards:ro"]
-    ports: ["127.0.0.1:3000:3000"]
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-demo_local}
+    volumes:
+      - ./ops/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/dashboard:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+
 volumes:
-  pg:
+  pg_data:
+  uploads_data:
+  mlflow_data:
