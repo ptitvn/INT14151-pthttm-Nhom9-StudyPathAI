@@ -1,0 +1,33 @@
+name: StudyPath
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: npm ci && npm run build
+      - run: pip install -r requirements.txt
+      - run: python train.py && python -m unittest -v
+      - uses: actions/upload-artifact@v4
+        with: {name: registry, path: registry/}
+      - run: docker compose up -d --build
+      - run: curl -fsS --retry 25 --retry-all-errors --retry-delay 3 http://localhost:8000/health
+      - run: docker compose run --rm -e DEMO=1 web python -m unittest -v
+      - if: always()
+        run: docker compose down -v
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.LOCAL_DEPLOY == 'yes'
+    runs-on: [self-hosted, study-demo]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build --wait

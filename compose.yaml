@@ -1,0 +1,37 @@
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: study
+      POSTGRES_USER: study
+      POSTGRES_PASSWORD: demo_local
+    volumes: ["pg:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U study -d study"]
+      interval: 3s
+      timeout: 5s
+      retries: 25
+  web:
+    image: studypath:local
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://study:demo_local@db/study
+      PGVECTOR: "1"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports: ["127.0.0.1:8000:8000"]
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: ["monitor"]
+    volumes: ["./ops/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    ports: ["127.0.0.1:9090:9090"]
+  grafana:
+    image: grafana/grafana:12.1.0
+    profiles: ["monitor"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: demo_local
+    volumes: ["./ops/provisioning:/etc/grafana/provisioning:ro","./ops/dashboard:/var/lib/grafana/dashboards:ro"]
+    ports: ["127.0.0.1:3000:3000"]
+volumes:
+  pg:

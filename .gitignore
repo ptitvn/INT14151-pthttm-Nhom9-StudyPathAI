@@ -1,0 +1,11 @@
+node_modules/
+.venv/
+__pycache__/
+*.db
+.env
+registry/
+.ipynb_checkpoints
+.ruff_cache
+mlruns/
+mlflow.db
+*.png
