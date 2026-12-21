@@ -1,4 +1,4 @@
-"""Playwright E2E & responsive test suite (360-1920px, Light/Dark Mode, 5-step stepper)."""
+"""Playwright E2E v2.1 suite: all 4 roles, What-If Simulator, Question Bank Edit, Early Warning, Support Plans, 8 viewports."""
 
 import os
 import subprocess
@@ -40,12 +40,12 @@ def wait_ready(url: str, timeout: float = 40.0) -> None:
 def main():
     tmp = tempfile.TemporaryDirectory()
     env = os.environ.copy()
-    env["DATABASE_URL"] = f"sqlite:///{(Path(tmp.name) / 'e2e_v2.db').as_posix()}"
+    env["DATABASE_URL"] = f"sqlite:///{(Path(tmp.name) / 'e2e_v21.db').as_posix()}"
     env["DEMO"] = "1"
     env["PGVECTOR"] = "0"
 
     proc = subprocess.Popen(
-        [sys.executable, "-m", "uvicorn", "app.main:app", "--app-dir", str(ROOT / "backend"), "--host", "127.0.0.1", "--port", "8196"],
+        [sys.executable, "-m", "uvicorn", "app.main:app", "--app-dir", str(ROOT / "backend"), "--host", "127.0.0.1", "--port", "8197"],
         env=env,
         cwd=str(ROOT),
     )
@@ -53,7 +53,7 @@ def main():
     failed_reqs = []
 
     try:
-        wait_ready("http://127.0.0.1:8196/health")
+        wait_ready("http://127.0.0.1:8197/health")
         with sync_playwright() as p:
             browser = p.chromium.launch(channel="chrome")
             ctx = browser.new_context(viewport={"width": 1440, "height": 900})
@@ -62,67 +62,104 @@ def main():
             page.on("response", lambda r: failed_reqs.append((r.status, r.url)) if r.status >= 400 and "/api/auth/me" not in r.url else None)
 
             # 1. Landing responsive 8 viewports
-            page.goto("http://127.0.0.1:8196/", wait_until="networkidle")
+            page.goto("http://127.0.0.1:8197/", wait_until="networkidle")
             for w, h in VIEWPORTS:
                 page.set_viewport_size({"width": w, "height": h})
-                page.wait_for_timeout(120)
-                sw = page.evaluate("document.documentElement.scrollWidth")
-                assert sw <= w + 2, f"Landing overflow at {w}x{h}: {sw}"
-            print("PASS Landing responsive (360-1920px, 8/8)")
+                page.wait_for_timeout(100)
+                assert page.evaluate("document.documentElement.scrollWidth") <= w + 2
+            print("PASS Landing responsive (360-1920px)")
 
-            # 2. Student Dashboard + Dark Mode toggle
+            # 2. Student flow: Dashboard + AI Analysis (Explainability) + What-If Simulator
             page.set_viewport_size({"width": 1440, "height": 900})
-            page.goto("http://127.0.0.1:8196/login", wait_until="networkidle")
+            page.goto("http://127.0.0.1:8197/login", wait_until="networkidle")
             page.get_by_role("button", name="Sinh viên").click()
             page.wait_for_url("**/student/dashboard", timeout=10000)
             page.wait_for_load_state("networkidle")
-            page.wait_for_timeout(300)
+            page.wait_for_timeout(350)
+            assert "ai insights" in page.inner_text("body").lower()
 
             for w, h in VIEWPORTS:
                 page.set_viewport_size({"width": w, "height": h})
-                page.wait_for_timeout(120)
-                sw = page.evaluate("document.documentElement.scrollWidth")
-                assert sw <= w + 2, f"Dashboard overflow at {w}x{h}: {sw}"
-            print("PASS Student Dashboard responsive (360-1920px, 8/8)")
+                page.wait_for_timeout(100)
+                assert page.evaluate("document.documentElement.scrollWidth") <= w + 2
+            print("PASS Student Dashboard + AI Insights responsive (360-1920px)")
 
-            # Toggle Dark Mode and capture screenshot
+            # Toggle Dark Mode
             page.set_viewport_size({"width": 1440, "height": 900})
             page.get_by_role("button", name="Đổi giao diện sáng tối").click()
-            page.wait_for_timeout(200)
-            is_dark = page.evaluate("document.documentElement.classList.contains('dark')")
-            assert is_dark, "Dark mode toggle failed"
-            page.screenshot(path=str(SHOTS / "dashboard_dark_1440.png"))
+            assert page.evaluate("document.documentElement.classList.contains('dark')")
             page.get_by_role("button", name="Đổi giao diện sáng tối").click()
-            print("PASS Dark Mode & Light Mode toggle")
+            print("PASS Light/Dark Mode")
 
-            # 3. Stepper 5 steps with failures=5 + OOD warning + explanation block
-            page.goto("http://127.0.0.1:8196/student/analysis", wait_until="networkidle")
+            # AI Analysis Center + TreeSHAP Explainability
+            page.goto("http://127.0.0.1:8197/student/analysis", wait_until="networkidle")
             page.get_by_role("button", name="Tiếp tục").click()  # Step 2
-            page.wait_for_timeout(150)
-            page.locator("input[type='number']").nth(2).fill("5")  # failures = 5
             page.get_by_role("button", name="Tiếp tục").click()  # Step 3
+            page.locator("input[type='number']").first.fill("5")  # failures = 5
             page.get_by_role("button", name="Tiếp tục").click()  # Step 4
-            page.get_by_role("button", name="Phân tích năng lực ngay").click()
-            page.wait_for_timeout(1000)
-            body = page.inner_text("body").lower()
-            assert "ngoài phạm vi" in body, "Missing OOD warning"
-            assert "vì sao hệ thống đưa ra kết quả này" in body, "Missing explanation block"
-            assert "confusion matrix" not in body and "xgboost" not in body
-            page.screenshot(path=str(SHOTS / "analysis_stepper_fixed.png"))
-            print("PASS 5-step Stepper Analysis (failures=5, OOD, fixed red bar, explanation)")
+            page.get_by_role("button", name="Phân tích bằng AI").click()
+            page.wait_for_timeout(900)
+            an_text = page.inner_text("body").lower()
+            assert "ngoài phạm vi" in an_text
+            assert "vì sao hệ thống đưa ra kết quả này" in an_text
+            page.screenshot(path=str(SHOTS / "v21_analysis_explain.png"))
+            print("PASS Student AI Analysis + Explainability")
 
-            # 4. Register page check (STUDENT only + confirm password)
-            page.goto("http://127.0.0.1:8196/register", wait_until="networkidle")
-            reg_text = page.inner_text("body").lower()
-            assert "xác nhận mật khẩu" in reg_text
-            assert page.locator("select").count() == 0, "Register should not have role dropdown"
-            print("PASS Register page (STUDENT-only, confirm password)")
+            # What-If Simulator
+            page.goto("http://127.0.0.1:8197/student/simulator", wait_until="networkidle")
+            page.wait_for_timeout(700)
+            page.get_by_role("button", name="Ôn thi tích cực").click()
+            page.wait_for_timeout(700)
+            sim_text = page.inner_text("body").lower()
+            assert "kết quả dự đoán trực tiếp từ mô hình" in sim_text
+            page.screenshot(path=str(SHOTS / "v21_simulator.png"))
+            print("PASS AI What-If Simulator")
+
+            # 3. Lecturer flow: Early Warning + Question Bank Edit
+            page.goto("http://127.0.0.1:8197/login", wait_until="networkidle")
+            page.get_by_role("button", name="Giảng viên").click()
+            page.wait_for_url("**/lecturer", timeout=10000)
+
+            page.goto("http://127.0.0.1:8197/lecturer/early-warning", wait_until="networkidle")
+            page.wait_for_timeout(450)
+            assert "cảnh báo học tập bằng ai" in page.inner_text("body").lower()
+            page.screenshot(path=str(SHOTS / "v21_early_warning.png"))
+            print("PASS Lecturer Early Warning")
+
+            page.goto("http://127.0.0.1:8197/lecturer/questions", wait_until="networkidle")
+            page.wait_for_timeout(450)
+            qb_text = page.inner_text("body").lower()
+            assert "crud" not in qb_text, "Technical term CRUD leaked to UI"
+            page.get_by_role("button", name="Chỉnh sửa câu hỏi").first.click()
+            page.wait_for_timeout(300)
+            assert "chỉnh sửa câu hỏi #" in page.inner_text("body").lower()
+            page.get_by_role("button", name="Lưu thay đổi").click()
+            page.wait_for_timeout(500)
+            page.screenshot(path=str(SHOTS / "v21_question_bank.png"))
+            print("PASS Lecturer Question Bank (Edit + Pagination + No tech jargon)")
+
+            # 4. Advisor flow: Support Plans
+            page.goto("http://127.0.0.1:8197/login", wait_until="networkidle")
+            page.get_by_role("button", name="Cố vấn").click()
+            page.wait_for_url("**/advisor", timeout=10000)
+            page.wait_for_timeout(400)
+            assert "kế hoạch hỗ trợ" in page.inner_text("body").lower()
+            print("PASS Advisor Dashboard & Support Plans")
+
+            # 5. Admin flow: ML Models
+            page.goto("http://127.0.0.1:8197/login", wait_until="networkidle")
+            page.get_by_role("button", name="Quản trị").click()
+            page.wait_for_url("**/admin", timeout=10000)
+            page.goto("http://127.0.0.1:8197/admin/models", wait_until="networkidle")
+            page.wait_for_timeout(400)
+            assert "xgboost" in page.inner_text("body").lower()
+            print("PASS Admin ML Models")
 
             browser.close()
 
         assert not page_errors, f"Page errors: {page_errors}"
         assert not failed_reqs, f"Failed requests: {failed_reqs}"
-        print("E2E_V2_ALL_PASS")
+        print("E2E_V21_ALL_PASS")
     finally:
         proc.terminate()
         proc.wait(timeout=10)

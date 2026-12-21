@@ -47,8 +47,10 @@ jobs:
         env:
           DATABASE_URL: sqlite:///./ci_migration.db
         run: alembic upgrade head && rm -f ci_migration.db
-      - name: Train & evaluate 4 ML models
-        run: python machine-learning/training/train_all.py
+      - name: Train & evaluate 4 ML models (UCI Math + Higher-Ed #697)
+        run: |
+          python machine-learning/training/train_all.py
+          python machine-learning/training/train_higher_ed.py
       - name: Run Pytest backend & ML tests (SQLite)
         run: pytest backend/tests/test_api.py -v
       - uses: actions/upload-artifact@v4

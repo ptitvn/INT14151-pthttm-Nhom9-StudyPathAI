@@ -192,8 +192,31 @@ export default function QuizzesPage() {
             <button onClick={() => setResult(null)} className="btn-primary">Làm bài mới</button>
           </div>
           {result.weak_topics.length > 0 && (
-            <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 p-4 text-xs">
-              <p className="font-bold text-amber-800 dark:text-amber-200 mb-1">Chủ đề cần ôn lại:</p>
+            <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 p-4 text-xs space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-bold text-amber-800 dark:text-amber-200">Chủ đề cần ôn lại:</p>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!confirm("Bổ sung các chủ đề yếu này thành nhiệm vụ ôn tập vào lộ trình học của bạn?")) return;
+                    try {
+                      const r = await apiFetch("/api/plans/from-weak-topics", {
+                        method: "POST",
+                        body: {
+                          topics: result.weak_topics.map((w) => w.topic),
+                          subject_id: cfg.subject_id ? Number(cfg.subject_id) : null,
+                        },
+                      });
+                      showToast(`Đã bổ sung ${r.added_tasks} nhiệm vụ ôn tập vào lộ trình!`, "success");
+                    } catch (err) {
+                      showToast(err.message, "error");
+                    }
+                  }}
+                  className="btn-primary py-1.5 px-3 text-xs"
+                >
+                  Cập nhật lộ trình từ chủ đề yếu
+                </button>
+              </div>
               <div className="flex flex-wrap gap-2">
                 {result.weak_topics.map((wt, i) => (
                   <span key={i} className="badge bg-white dark:bg-slate-900 text-amber-700 border border-amber-200">
