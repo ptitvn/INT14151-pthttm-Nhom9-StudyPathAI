@@ -1,5 +1,5 @@
 {
-  "evaluated_at_utc": "2026-12-21T15:02:41.455745+00:00",
+  "evaluated_at_utc": "2026-12-21T15:24:22.739073+00:00",
   "dataset": {
     "file": "uci_higher_ed_dropout.csv",
     "source": "UCI ML Repository #697 — Predict Students' Dropout and Academic Success (Realinho et al., 2021)",
@@ -7,124 +7,216 @@
     "license": "CC BY 4.0 (DOI: 10.24432/C5MC89)",
     "sha256": "3ef126de5cefff26eb11fbb4237f1a1401cb64b488e2f1d598c23cedeb4c45ae",
     "rows": 4424,
+    "excluded_enrolled": 794,
+    "used_rows": 3630,
     "raw_columns": 37,
     "selected_features": [
       "Admission grade",
-      "Previous qualification (grade)",
-      "Age at enrollment",
-      "Daytime/evening attendance",
-      "Debtor",
-      "Tuition fees up to date",
-      "Scholarship holder",
+      "Curricular units 1st sem (credited)",
       "Curricular units 1st sem (enrolled)",
       "Curricular units 1st sem (evaluations)",
       "Curricular units 1st sem (approved)",
       "Curricular units 1st sem (grade)",
-      "Curricular units 1st sem (without evaluations)",
-      "Curricular units 2nd sem (enrolled)",
-      "Curricular units 2nd sem (evaluations)",
-      "Curricular units 2nd sem (approved)",
-      "Curricular units 2nd sem (grade)",
-      "Curricular units 2nd sem (without evaluations)"
+      "Curricular units 1st sem (without evaluations)"
     ],
-    "target_definition": "Dropout = 1 (1,421 sinh viên); Graduate/Enrolled = 0 (3,003 sinh viên)",
-    "train_rows": 3539,
-    "test_rows": 885
+    "target_definition": "Dropout = 1 (1.421 sinh viên); Graduate = 0 (2.209 sinh viên); loại 794 Enrolled chưa rõ kết quả cuối",
+    "train_rows": 2904,
+    "test_rows": 726
   },
   "selection_criterion": "F1 trung bình trên 5-fold Stratified CV (tập Train)",
   "selected_model": "Logistic Regression",
   "models": [
     {
       "name": "Logistic Regression",
-      "cv_f1_mean": 0.785,
-      "cv_f1_std": 0.0236,
-      "accuracy": 0.8723,
-      "precision": 0.7979,
-      "recall": 0.8063,
-      "f1": 0.8021,
-      "roc_auc": 0.9217,
+      "cv_f1_mean": 0.8063,
+      "cv_f1_std": 0.0149,
+      "accuracy": 0.8457,
+      "precision": 0.7848,
+      "recall": 0.8345,
+      "f1": 0.8089,
+      "roc_auc": 0.9138,
       "confusion_matrix": [
         [
-          543,
-          58
+          377,
+          65
+        ],
+        [
+          47,
+          237
+        ]
+      ],
+      "train_ms": 6.74,
+      "infer_ms": 1.413,
+      "is_selected": true
+    },
+    {
+      "name": "Decision Tree",
+      "cv_f1_mean": 0.7864,
+      "cv_f1_std": 0.0132,
+      "accuracy": 0.8306,
+      "precision": 0.7492,
+      "recall": 0.8521,
+      "f1": 0.7974,
+      "roc_auc": 0.9043,
+      "confusion_matrix": [
+        [
+          361,
+          81
+        ],
+        [
+          42,
+          242
+        ]
+      ],
+      "train_ms": 7.39,
+      "infer_ms": 1.619,
+      "is_selected": false
+    },
+    {
+      "name": "XGBoost",
+      "cv_f1_mean": 0.8051,
+      "cv_f1_std": 0.0229,
+      "accuracy": 0.8733,
+      "precision": 0.8609,
+      "recall": 0.8063,
+      "f1": 0.8327,
+      "roc_auc": 0.9259,
+      "confusion_matrix": [
+        [
+          405,
+          37
         ],
         [
           55,
           229
         ]
       ],
-      "train_ms": 11.67,
-      "infer_ms": 1.995,
-      "is_selected": true
-    },
-    {
-      "name": "Decision Tree",
-      "cv_f1_mean": 0.7593,
-      "cv_f1_std": 0.021,
-      "accuracy": 0.8599,
-      "precision": 0.7797,
-      "recall": 0.7852,
-      "f1": 0.7825,
-      "roc_auc": 0.9084,
-      "confusion_matrix": [
-        [
-          538,
-          63
-        ],
-        [
-          61,
-          223
-        ]
-      ],
-      "train_ms": 14.85,
-      "infer_ms": 1.984,
-      "is_selected": false
-    },
-    {
-      "name": "XGBoost",
-      "cv_f1_mean": 0.7841,
-      "cv_f1_std": 0.0166,
-      "accuracy": 0.8847,
-      "precision": 0.8699,
-      "recall": 0.7535,
-      "f1": 0.8075,
-      "roc_auc": 0.9251,
-      "confusion_matrix": [
-        [
-          569,
-          32
-        ],
-        [
-          70,
-          214
-        ]
-      ],
-      "train_ms": 54.49,
-      "infer_ms": 3.209,
+      "train_ms": 42.06,
+      "infer_ms": 3.277,
       "is_selected": false
     },
     {
       "name": "K-Means + Logistic",
-      "cv_f1_mean": 0.778,
-      "cv_f1_std": 0.0217,
-      "accuracy": 0.8689,
-      "precision": 0.7781,
-      "recall": 0.8275,
-      "f1": 0.802,
-      "roc_auc": 0.9226,
+      "cv_f1_mean": 0.8029,
+      "cv_f1_std": 0.0148,
+      "accuracy": 0.8402,
+      "precision": 0.7763,
+      "recall": 0.831,
+      "f1": 0.8027,
+      "roc_auc": 0.9184,
       "confusion_matrix": [
         [
-          534,
-          67
+          374,
+          68
         ],
         [
-          49,
-          235
+          48,
+          236
         ]
       ],
-      "train_ms": 94.1,
-      "infer_ms": 2.38,
+      "train_ms": 77.86,
+      "infer_ms": 2.211,
       "is_selected": false
     }
-  ]
+  ],
+  "reference_full_2sem": {
+    "label": "Dropout vs còn lại (HK1+HK2, toàn bộ 4.424 SV)",
+    "train_rows": 3539,
+    "test_rows": 885,
+    "selected_model": "Logistic Regression",
+    "models": [
+      {
+        "name": "Logistic Regression",
+        "cv_f1_mean": 0.785,
+        "cv_f1_std": 0.0236,
+        "accuracy": 0.8723,
+        "precision": 0.7979,
+        "recall": 0.8063,
+        "f1": 0.8021,
+        "roc_auc": 0.9217,
+        "confusion_matrix": [
+          [
+            543,
+            58
+          ],
+          [
+            55,
+            229
+          ]
+        ],
+        "train_ms": 12.45,
+        "infer_ms": 2.151,
+        "is_selected": true
+      },
+      {
+        "name": "Decision Tree",
+        "cv_f1_mean": 0.7593,
+        "cv_f1_std": 0.021,
+        "accuracy": 0.8599,
+        "precision": 0.7797,
+        "recall": 0.7852,
+        "f1": 0.7825,
+        "roc_auc": 0.9084,
+        "confusion_matrix": [
+          [
+            538,
+            63
+          ],
+          [
+            61,
+            223
+          ]
+        ],
+        "train_ms": 12.54,
+        "infer_ms": 2.407,
+        "is_selected": false
+      },
+      {
+        "name": "XGBoost",
+        "cv_f1_mean": 0.7841,
+        "cv_f1_std": 0.0166,
+        "accuracy": 0.8847,
+        "precision": 0.8699,
+        "recall": 0.7535,
+        "f1": 0.8075,
+        "roc_auc": 0.9251,
+        "confusion_matrix": [
+          [
+            569,
+            32
+          ],
+          [
+            70,
+            214
+          ]
+        ],
+        "train_ms": 78.11,
+        "infer_ms": 4.979,
+        "is_selected": false
+      },
+      {
+        "name": "K-Means + Logistic",
+        "cv_f1_mean": 0.7786,
+        "cv_f1_std": 0.0213,
+        "accuracy": 0.8689,
+        "precision": 0.7781,
+        "recall": 0.8275,
+        "f1": 0.802,
+        "roc_auc": 0.9226,
+        "confusion_matrix": [
+          [
+            534,
+            67
+          ],
+          [
+            49,
+            235
+          ]
+        ],
+        "train_ms": 97.16,
+        "infer_ms": 2.214,
+        "is_selected": false
+      }
+    ]
+  }
 }

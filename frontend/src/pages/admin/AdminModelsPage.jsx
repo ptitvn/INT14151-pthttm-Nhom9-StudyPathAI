@@ -5,6 +5,65 @@ import { apiFetch, formatDateTime } from "../../services/api";
 import { LoadingPage } from "../../components/ui/Components";
 import { useToast } from "../../contexts/ToastContext";
 
+function HigherEdExperiment() {
+  const [data, setData] = useState(null);
+  useEffect(() => {
+    fetch("/ml-reports/higher_ed_metrics.json")
+      .then((r) => (r.ok ? r.json() : null))
+      .then(setData)
+      .catch(() => setData(null));
+  }, []);
+  if (!data) return null;
+  return (
+    <details className="card p-5 space-y-3">
+      <summary className="font-bold cursor-pointer text-sm flex items-center gap-2">
+        <Database className="w-4 h-4 text-brand-600" />
+        Thí nghiệm độc lập · Dự báo bỏ học đại học sau Học kỳ 1 (UCI #697)
+      </summary>
+      <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+        Nguồn:{" "}
+        <a className="underline text-brand-600" href={data.dataset.url} target="_blank" rel="noreferrer">
+          UCI ML Repository #697 (CC BY 4.0)
+        </a>{" "}
+        · Tổng {data.dataset.rows.toLocaleString("vi-VN")} sinh viên đại học, loại {data.dataset.excluded_enrolled} sinh viên đang học (chưa rõ kết quả cuối), còn{" "}
+        <strong>{data.dataset.used_rows.toLocaleString("vi-VN")}</strong> mẫu (Train: {data.dataset.train_rows.toLocaleString("vi-VN")} · Test: {data.dataset.test_rows.toLocaleString("vi-VN")}).{" "}
+        <strong>Lưu ý:</strong> Dự báo bỏ học khác với dự báo chưa đạt từng môn; thí nghiệm này hoàn toàn độc lập và không ghi đè mô hình môn học đang chạy.
+      </p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs text-left">
+          <thead>
+            <tr className="text-slate-500 border-b border-slate-100 dark:border-slate-800">
+              <th className="py-2 pr-3">Thuật toán</th>
+              <th className="py-2 pr-3">F1 CV (5-fold)</th>
+              <th className="py-2 pr-3">Accuracy</th>
+              <th className="py-2 pr-3">Precision</th>
+              <th className="py-2 pr-3">Recall</th>
+              <th className="py-2 pr-3">F1 Test</th>
+              <th className="py-2">ROC-AUC</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            {data.models.map((r) => (
+              <tr key={r.name}>
+                <td className="py-2 pr-3 font-semibold">
+                  {r.is_selected ? "★ " : ""}
+                  {r.name}
+                </td>
+                <td className="py-2 pr-3 font-bold text-brand-600">{(r.cv_f1_mean * 100).toFixed(2)}%</td>
+                <td className="py-2 pr-3">{(r.accuracy * 100).toFixed(2)}%</td>
+                <td className="py-2 pr-3">{(r.precision * 100).toFixed(2)}%</td>
+                <td className="py-2 pr-3">{(r.recall * 100).toFixed(2)}%</td>
+                <td className="py-2 pr-3">{(r.f1 * 100).toFixed(2)}%</td>
+                <td className="py-2">{(r.roc_auc * 100).toFixed(2)}%</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  );
+}
+
 export default function AdminModelsPage() {
   const { showToast } = useToast();
   const [data, setData] = useState(null);
@@ -69,6 +128,9 @@ export default function AdminModelsPage() {
           Huấn luyện lại (Background Job)
         </button>
       </div>
+
+      {/* Independent Higher-Ed UCI #697 Experiment */}
+      <HigherEdExperiment />
 
       {/* Comparison Chart */}
       <div className="card p-6">

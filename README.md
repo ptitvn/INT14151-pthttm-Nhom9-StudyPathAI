@@ -1,9 +1,9 @@
-# StudyPath AI — Hệ thống Gợi ý Lộ trình Học tập và Phân loại Trình độ Sinh viên
+# StudyPath AI v2.2 Final — Hệ thống Gợi ý Lộ trình Học tập và Phân loại Trình độ Sinh viên
 
-**Môn học:** Phát triển các hệ thống thông minh (`INT14151`) · **Nhóm 9** · **Đề tài 13**  
+**Môn học:** Phát triển các hệ thống thông minh (`INT14151`) · **Nhóm 9** · **Đề tài 13** · **Phiên bản:** `2.2 Final`  
 **Slogan:** *"Hiểu năng lực, định hướng tương lai."*
 
-Nền tảng hỗ trợ học tập thông minh dành cho **sinh viên thuộc tất cả các trường đại học, cao đẳng, học viện và mọi ngành học** — chạy nội bộ với **chi phí vận hành 0 đồng**, không sử dụng API AI trả phí.
+Nền tảng hỗ trợ học tập thông minh dành cho **sinh viên thuộc tất cả các trường đại học, cao đẳng, học viện và mọi ngành học** — chạy nội bộ với **chi phí vận hành 0 đồng**, font tiếng Việt **Be Vietnam Pro offline**, không sử dụng API AI trả phí.
 
 ## Khởi động nhanh (2 chế độ)
 

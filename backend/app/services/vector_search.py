@@ -80,10 +80,11 @@ def find_similar_question_ids(
             text("""
                 SELECT question_id, 1 - (embedding <=> CAST(:emb AS vector)) AS sim
                 FROM question_vectors
+                WHERE question_id = ANY(:allowed)
                 ORDER BY embedding <=> CAST(:emb AS vector)
                 LIMIT :lim
             """),
-            {"emb": emb_str, "lim": limit},
+            {"emb": emb_str, "lim": limit, "allowed": [int(k) for k, _ in candidates]},
         ).fetchall()
         return [(int(r[0]), round(float(r[1]), 4)) for r in rows]
     scored = [(qid, round(cosine_similarity(q_vec, emb), 4)) for qid, emb in candidates]

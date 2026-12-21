@@ -129,38 +129,34 @@ def _build_candidates(features: list[str], random_state: int = 42) -> dict[str, 
     }
 
 
-def train_and_evaluate_higher_ed() -> dict:
-    if not DATASET_PATH.exists():
-        raise FileNotFoundError(f"Không tìm thấy dataset đại học tại {DATASET_PATH}")
+SEM1_ONLY_FEATURES = [
+    "Admission grade",
+    "Curricular units 1st sem (credited)",
+    "Curricular units 1st sem (enrolled)",
+    "Curricular units 1st sem (evaluations)",
+    "Curricular units 1st sem (approved)",
+    "Curricular units 1st sem (grade)",
+    "Curricular units 1st sem (without evaluations)",
+]
 
-    raw_bytes = DATASET_PATH.read_bytes()
-    sha256 = hashlib.sha256(raw_bytes).hexdigest()
 
-    df = pd.read_csv(DATASET_PATH, sep=";")
-    df.columns = [c.strip() for c in df.columns]
-
-    X = df[HIGHER_ED_FEATURES].copy()
-    y = (df["Target"].astype(str).str.strip() == "Dropout").astype(int).values
-
+def _run_benchmark(df: pd.DataFrame, features: list[str], target_y: np.ndarray, label: str) -> dict:
+    X = df[features].copy()
     X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, stratify=y, random_state=42
+        X, target_y, test_size=0.2, stratify=target_y, random_state=42
     )
-
     cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
-    candidates = _build_candidates(HIGHER_ED_FEATURES, random_state=42)
-
+    candidates = _build_candidates(features, random_state=42)
     results = []
     for name, pipe in candidates.items():
         cv_scores = cross_val_score(pipe, X_train, y_train, cv=cv, scoring="f1")
         t0 = time.perf_counter()
         pipe.fit(X_train, y_train)
         train_ms = (time.perf_counter() - t0) * 1000.0
-
         t1 = time.perf_counter()
         probs = pipe.predict_proba(X_test)[:, 1]
         preds = (probs >= 0.5).astype(int)
         infer_ms = (time.perf_counter() - t1) * 1000.0
-
         results.append({
             "name": name,
             "cv_f1_mean": round(float(np.mean(cv_scores)), 4),
@@ -174,11 +170,42 @@ def train_and_evaluate_higher_ed() -> dict:
             "train_ms": round(train_ms, 2),
             "infer_ms": round(infer_ms, 3),
         })
-
-    # Fixed pre-declared selection criterion: 5-fold Stratified CV F1 on Train
     best = max(results, key=lambda r: r["cv_f1_mean"])
     for r in results:
         r["is_selected"] = r["name"] == best["name"]
+    return {
+        "label": label,
+        "train_rows": int(len(X_train)),
+        "test_rows": int(len(X_test)),
+        "selected_model": best["name"],
+        "models": results,
+    }
+
+
+def train_and_evaluate_higher_ed() -> dict:
+    if not DATASET_PATH.exists():
+        raise FileNotFoundError(f"Không tìm thấy dataset đại học tại {DATASET_PATH}")
+
+    raw_bytes = DATASET_PATH.read_bytes()
+    sha256 = hashlib.sha256(raw_bytes).hexdigest()
+
+    df = pd.read_csv(DATASET_PATH, sep=";")
+    df.columns = [c.strip() for c in df.columns]
+
+    # Primary clean experiment: Early Dropout vs Graduate (Semester-1 only, excluding 794 Enrolled with unknown outcome)
+    known = df[df["Target"].astype(str).str.strip().isin(["Dropout", "Graduate"])].copy()
+    excluded = int(len(df) - len(known))
+    y_known = (known["Target"].astype(str).str.strip() == "Dropout").astype(int).values
+    sem1_bench = _run_benchmark(known, SEM1_ONLY_FEATURES, y_known, "Dropout vs Graduate (Học kỳ 1, loại Enrolled)")
+
+    # Secondary reference experiment: Full 2-semester features on all 4,424 rows
+    y_all = (df["Target"].astype(str).str.strip() == "Dropout").astype(int).values
+    full_bench = _run_benchmark(df, HIGHER_ED_FEATURES, y_all, "Dropout vs còn lại (HK1+HK2, toàn bộ 4.424 SV)")
+
+    results = sem1_bench["models"]
+    best_name = sem1_bench["selected_model"]
+    train_rows = sem1_bench["train_rows"]
+    test_rows = sem1_bench["test_rows"]
 
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     summary = {
@@ -190,15 +217,18 @@ def train_and_evaluate_higher_ed() -> dict:
             "license": "CC BY 4.0 (DOI: 10.24432/C5MC89)",
             "sha256": sha256,
             "rows": int(len(df)),
+            "excluded_enrolled": excluded,
+            "used_rows": int(len(known)),
             "raw_columns": int(df.shape[1]),
-            "selected_features": HIGHER_ED_FEATURES,
-            "target_definition": "Dropout = 1 (1,421 sinh viên); Graduate/Enrolled = 0 (3,003 sinh viên)",
-            "train_rows": int(len(X_train)),
-            "test_rows": int(len(X_test)),
+            "selected_features": SEM1_ONLY_FEATURES,
+            "target_definition": "Dropout = 1 (1.421 sinh viên); Graduate = 0 (2.209 sinh viên); loại 794 Enrolled chưa rõ kết quả cuối",
+            "train_rows": train_rows,
+            "test_rows": test_rows,
         },
         "selection_criterion": "F1 trung bình trên 5-fold Stratified CV (tập Train)",
-        "selected_model": best["name"],
+        "selected_model": best_name,
         "models": results,
+        "reference_full_2sem": full_bench,
     }
 
     (REPORTS_DIR / "higher_ed_metrics.json").write_text(
@@ -221,7 +251,6 @@ def train_and_evaluate_higher_ed() -> dict:
         for r in results
     ]).to_csv(REPORTS_DIR / "higher_ed_comparison.csv", index=False, encoding="utf-8-sig")
 
-    # Comparison bar chart
     fig, ax = plt.subplots(figsize=(8.5, 4.5))
     names = [r["name"] for r in results]
     x = np.arange(len(names))
@@ -233,7 +262,7 @@ def train_and_evaluate_higher_ed() -> dict:
     ax.set_xticklabels(names, rotation=10)
     ax.set_ylim(0, 105)
     ax.set_ylabel("Điểm số (%)")
-    ax.set_title("So sánh 4 thuật toán trên dữ liệu Đại học UCI #697 (4.424 sinh viên)")
+    ax.set_title("UCI #697: Dự báo bỏ học sau Học kỳ 1 (3.630 SV, loại 794 Enrolled)")
     ax.legend()
     ax.grid(axis="y", linestyle="--", alpha=0.4)
     fig.tight_layout()
@@ -241,17 +270,18 @@ def train_and_evaluate_higher_ed() -> dict:
     plt.close(fig)
 
     md_lines = [
-        "# Báo cáo Đánh giá Dữ liệu Giáo dục Đại học — StudyPath AI v2.1",
+        "# Báo cáo Đánh giá Dữ liệu Giáo dục Đại học (UCI #697) — StudyPath AI v2.2",
         "",
         f"- **Thời gian đánh giá (UTC):** {summary['evaluated_at_utc']}",
         f"- **Dataset:** `{DATASET_PATH.name}` ({summary['dataset']['rows']:,} sinh viên đại học, {summary['dataset']['raw_columns']} thuộc tính gốc)",
         f"- **Nguồn:** {summary['dataset']['source']}",
         f"- **Giấy phép:** {summary['dataset']['license']}",
         f"- **SHA-256:** `{sha256}`",
-        f"- **Nhãn mục tiêu:** {summary['dataset']['target_definition']}",
-        f"- **Chia dữ liệu:** Stratified 80/20 (Train = {len(X_train):,}, Test = {len(X_test):,}, `random_state=42`)",
+        f"- **Thí nghiệm chính (tránh rò rỉ HK2):** {summary['dataset']['target_definition']}",
+        f"- **Đặc trưng sử dụng (HK1):** `{', '.join(SEM1_ONLY_FEATURES)}`",
+        f"- **Chia dữ liệu:** Stratified 80/20 (Train = {train_rows:,}, Test = {test_rows:,}, `random_state=42`)",
         f"- **Tiêu chí chọn mô hình:** {summary['selection_criterion']}",
-        f"- **Mô hình đạt CV F1 cao nhất:** **{best['name']}**",
+        f"- **Mô hình đạt CV F1 cao nhất:** **{best_name}**",
         "",
         "| Mô hình | CV F1 (5-fold) | Accuracy | Precision | Recall | F1 Test | ROC-AUC | Train (ms) | Infer (ms) |",
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
@@ -265,12 +295,24 @@ def train_and_evaluate_higher_ed() -> dict:
         )
     md_lines.extend([
         "",
-        "## Ghi chú phương pháp & Phạm vi áp dụng",
+        "## Đối chiếu tham khảo (Toàn bộ 4.424 SV, đặc trưng HK1+HK2)",
         "",
-        "- Pipeline này chạy **tách biệt hoàn toàn** với `student-mat.csv` (không gộp dataset có đặc trưng và định nghĩa target khác nhau).",
-        "- Toàn bộ `SimpleImputer`, `StandardScaler`, `KMeans` được `fit` bên trong từng fold CV và chỉ trên tập Train (tránh Data Leakage).",
-        "- Kết quả chứng minh 4 thuật toán của Đề tài 13 hoạt động hiệu quả trên dữ liệu sinh viên đại học quy mô lớn (4.424 sinh viên, 17 ngành học).",
-        "- Do dữ liệu đến từ một trường đại học tại Bồ Đào Nha, khi áp dụng thực tế cho sinh viên Việt Nam vẫn cần hiệu chỉnh lại trên dữ liệu nội bộ của từng trường.",
+        "| Mô hình | CV F1 | Accuracy | F1 Test | ROC-AUC |",
+        "|---|---:|---:|---:|---:|",
+    ])
+    for r in full_bench["models"]:
+        md_lines.append(
+            f"| {r['name']} | {r['cv_f1_mean']*100:.2f}% | {r['accuracy']*100:.2f}% | "
+            f"{r['f1']*100:.2f}% | {r['roc_auc']*100:.2f}% |"
+        )
+    md_lines.extend([
+        "",
+        "## Ghi chú khoa học & Phân biệt bài toán",
+        "",
+        "- **KHÔNG đánh đồng dự báo bỏ học (Dropout) với dự báo chưa đạt môn (`G3 < 10`).** Hai thí nghiệm được chạy và lưu hoàn toàn độc lập.",
+        "- Thí nghiệm chính loại 794 sinh viên đang học (`Enrolled`) vì chưa rõ kết quả cuối, và **chỉ dùng điểm đầu vào + kết quả Học kỳ 1** để tránh rò rỉ dữ liệu Học kỳ 2.",
+        "- Toàn bộ `SimpleImputer`, `StandardScaler`, `KMeans` được `fit` bên trong từng fold CV và chỉ trên tập Train.",
+        "- Do dữ liệu đến từ một trường đại học tại Bồ Đào Nha, khi triển khai thực tế tại Việt Nam cần hiệu chỉnh lại trên dữ liệu nội bộ của từng trường.",
     ])
     (REPORTS_DIR / "higher_ed_evaluation_report.md").write_text("\n".join(md_lines) + "\n", encoding="utf-8")
     return summary
