@@ -400,6 +400,7 @@ export default function SubjectsPage() {
               <select className="input-field" value={newSub.grade_scale} onChange={(e) => setNewSub({ ...newSub, grade_scale: e.target.value })}>
                 <option value="SCALE_10">Thang 10</option>
                 <option value="SCALE_4">Thang 4</option>
+                <option value="SCALE_20">Thang 20</option>
                 <option value="SCALE_100">Thang 100</option>
                 <option value="LETTER">Thang chữ</option>
               </select>

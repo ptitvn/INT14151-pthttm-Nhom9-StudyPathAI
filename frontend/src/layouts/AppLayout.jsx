@@ -204,10 +204,10 @@ export default function AppLayout() {
   );
 
   return (
-    <div className="min-h-screen flex bg-slate-50 dark:bg-slate-950 overflow-x-hidden">
+    <div className="h-screen flex bg-slate-50 dark:bg-slate-950 overflow-hidden">
       {/* Desktop Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 transition-all duration-200 sticky top-0 h-screen ${
+        className={`hidden lg:flex flex-col shrink-0 h-full bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 transition-all duration-200 ${
           collapsed ? "w-[74px]" : "w-64"
         }`}
       >
@@ -225,9 +225,9 @@ export default function AppLayout() {
       )}
 
       {/* Main Column */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
         {!online && <OfflineBanner />}
-        <header className="sticky top-0 z-30 h-16 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200/80 dark:border-slate-800 px-4 lg:px-6 flex items-center justify-between gap-3">
+        <header className="shrink-0 z-30 h-16 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200/80 dark:border-slate-800 px-4 lg:px-6 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => setMobileOpen(true)}
@@ -359,13 +359,15 @@ export default function AppLayout() {
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">
-          <Outlet />
-        </main>
+        <div className="flex-1 overflow-y-auto overflow-x-hidden flex flex-col">
+          <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">
+            <Outlet />
+          </main>
 
-        <footer className="px-6 py-4 text-center text-xs text-slate-400 border-t border-slate-200/60 dark:border-slate-800/60">
-          StudyPath AI · Đề tài 13 · INT14151 · Nhóm 9 — Công cụ hỗ trợ học tập miễn phí, không thay thế quyết định đào tạo.
-        </footer>
+          <footer className="px-6 py-4 text-center text-xs text-slate-400 border-t border-slate-200/60 dark:border-slate-800/60">
+            StudyPath AI · Đề tài 13 · INT14151 · Nhóm 9 — Công cụ hỗ trợ học tập miễn phí, không thay thế quyết định đào tạo.
+          </footer>
+        </div>
       </div>
     </div>
   );

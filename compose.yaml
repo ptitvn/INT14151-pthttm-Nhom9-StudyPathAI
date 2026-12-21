@@ -73,8 +73,8 @@ services:
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-demo_local}
     volumes:
-      - ./ops/provisioning:/etc/grafana/provisioning:ro
-      - ./ops/dashboard:/var/lib/grafana/dashboards:ro
+      - ./infrastructure/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infrastructure/grafana/dashboard:/var/lib/grafana/dashboards:ro
     ports:
       - "127.0.0.1:3000:3000"
 

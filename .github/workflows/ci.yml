@@ -11,6 +11,7 @@ permissions:
 
 jobs:
   frontend-build:
+    name: Frontend Build (React + Vite)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -20,45 +21,90 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: npm install --no-audit --no-fund
-      - run: npm run build
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Build production bundle
+        run: npm run build
       - uses: actions/upload-artifact@v4
         with:
           name: frontend-dist
           path: frontend/dist/
 
   backend-and-ml:
+    name: Backend, Migration & ML Pipeline
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r backend/requirements.txt
-      - name: Check Alembic migrations on clean SQLite DB
+      - name: Install backend & ML dependencies
+        run: pip install -r backend/requirements.txt
+      - name: Check Alembic migrations (SQLite clean DB)
         working-directory: backend
         env:
           DATABASE_URL: sqlite:///./ci_migration.db
         run: alembic upgrade head && rm -f ci_migration.db
-      - name: Train & evaluate 4 ML models (data validation + quality gate)
+      - name: Train & evaluate 4 ML models
         run: python machine-learning/training/train_all.py
-      - name: Run Pytest backend & ML tests
+      - name: Run Pytest backend & ML tests (SQLite)
         run: pytest backend/tests/test_api.py -v
       - uses: actions/upload-artifact@v4
         with:
           name: ml-reports
           path: machine-learning/reports/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: model-registry
+          path: machine-learning/models/registry/
 
-  docker-build:
+  docker-compose-integration:
+    name: Docker Compose & PostgreSQL Integration
     needs: [frontend-build, backend-and-ml]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -f infrastructure/docker/Dockerfile.backend -t studypath-backend:ci .
-      - run: docker build -f infrastructure/docker/Dockerfile.frontend -t studypath-frontend:ci .
+
+      - name: Validate Compose configuration
+        run: docker compose config -q
+
+      - name: Build Docker images (backend & frontend)
+        run: docker compose build
+
+      - name: Start stack (PostgreSQL + pgvector + Backend + Frontend)
+        run: docker compose up -d
+
+      - name: Health check Backend API
+        run: curl -fsS --retry 25 --retry-all-errors --retry-delay 3 http://127.0.0.1:8000/health
+
+      - name: Health check Frontend & Nginx API proxy
+        run: |
+          curl -fsS --retry 15 --retry-all-errors --retry-delay 2 http://127.0.0.1:5173/ > /dev/null
+          curl -fsS --retry 15 --retry-all-errors --retry-delay 2 http://127.0.0.1:5173/health
+
+      - name: Check Prometheus metrics endpoint
+        run: curl -fsS http://127.0.0.1:8000/metrics | grep -q "study_requests_total"
+
+      - name: Run Alembic migration & Pytest against PostgreSQL + pgvector
+        run: |
+          docker compose exec -T db psql -U study -d postgres -c "DROP DATABASE IF EXISTS study_test;"
+          docker compose exec -T db psql -U study -d postgres -c "CREATE DATABASE study_test;"
+          docker compose exec -T -e DATABASE_URL=postgresql+psycopg://study:demo_local@db:5432/study_test -w /app/backend backend alembic upgrade head
+          docker compose exec -T -e DATABASE_URL=postgresql+psycopg://study:demo_local@db:5432/study_test -e PGVECTOR=1 -e DEMO=1 backend pytest backend/tests/test_api.py -v -o cache_dir=/tmp/pytest_cache
+
+      - name: Dump logs on failure
+        if: failure()
+        run: docker compose logs --tail=120
+
+      - name: Tear down Compose stack
+        if: always()
+        run: docker compose down -v
 
   local-deploy:
-    needs: docker-build
+    name: Local Self-Hosted Deploy
+    needs: docker-compose-integration
     if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.LOCAL_DEPLOY == 'yes'
     runs-on: [self-hosted, study-demo]
     steps:

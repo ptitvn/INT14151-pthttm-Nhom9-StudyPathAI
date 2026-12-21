@@ -48,7 +48,7 @@ def cosine_similarity(a: Iterable[float], b: Iterable[float]) -> float:
 
 
 def sync_pgvector_table(db: Session, items: list[tuple[int, list[float]]]) -> None:
-    if not settings.PGVECTOR or db.bind.dialect.name != "postgresql":
+    if not settings.PGVECTOR or db.get_bind().dialect.name != "postgresql":
         return
     dim = len(CONCEPT_AXES) + 1
     db.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
@@ -74,7 +74,7 @@ def find_similar_question_ids(
     db: Session, query_text: str, target_difficulty: str, candidates: list[tuple[int, list[float]]], limit: int = 5
 ) -> list[tuple[int, float]]:
     q_vec = text_to_embedding(query_text, target_difficulty)
-    if settings.PGVECTOR and db.bind.dialect.name == "postgresql":
+    if settings.PGVECTOR and db.get_bind().dialect.name == "postgresql":
         emb_str = "[" + ",".join(str(x) for x in q_vec) + "]"
         rows = db.execute(
             text("""

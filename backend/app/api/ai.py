@@ -233,14 +233,14 @@ def analyze_assessment(
     rate_limiter.check(f"predict:{user.id}:{ip}", settings.RATE_LIMIT_PREDICT_PER_MIN)
 
     # Validate score against chosen scale
-    scale_max = {"SCALE_4": 4.0, "SCALE_10": 10.0, "SCALE_100": 100.0}[payload.grade_scale]
+    scale_max = {"SCALE_4": 4.0, "SCALE_10": 10.0, "SCALE_20": 20.0, "SCALE_100": 100.0}[payload.grade_scale]
     if payload.g1 > scale_max or payload.g2 > scale_max:
         raise HTTPException(400, f"Điểm phải nằm trong khoảng 0 đến {scale_max:g} theo thang điểm đã chọn.")
 
     g1_10 = to_scale_10(payload.g1, payload.grade_scale, scale_max)
     g2_10 = to_scale_10(payload.g2, payload.grade_scale, scale_max)
-    g1_20 = g1_10 * 2.0
-    g2_20 = g2_10 * 2.0
+    g1_20 = payload.g1 if payload.grade_scale == "SCALE_20" else g1_10 * 2.0
+    g2_20 = payload.g2 if payload.grade_scale == "SCALE_20" else g2_10 * 2.0
 
     is_non_math = True
     sub_topics: list[str] = []

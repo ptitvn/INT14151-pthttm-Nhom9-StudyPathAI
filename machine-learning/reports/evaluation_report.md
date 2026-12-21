@@ -1,10 +1,10 @@
 # Báo cáo Đánh giá Thực nghiệm Mô hình ML — StudyPath AI
 
-- **Phiên bản:** `20261221-211716-79b8`
-- **Thời gian huấn luyện (UTC):** 2026-12-21T14:17:16.604823+00:00
+- **Phiên bản:** `20261221-213118-9bb7`
+- **Thời gian huấn luyện (UTC):** 2026-12-21T14:31:19.040377+00:00
 - **Dataset:** `student-mat.csv` (395 bản ghi, 33 cột gốc)
 - **Nguồn:** UCI Student Performance (P. Cortez, 2008, CC BY 4.0, DOI 10.24432/C5TG7T)
-- **SHA-256:** `e47f9ee225e1ee6e69b7564e6dac7123e80b8486677fe111f351964cef5dec80`
+- **SHA-256:** `36f9658aaf1ab1a5017a7d7f13b755036ba0f3bda8e2791756d4167b0d12511d`
 - **Số bản ghi trùng sinh viên giữa Math & Portuguese:** 366
 - **Đặc trưng đầu vào:** `G1, G2, studytime, failures, absences`
 - **Nhãn mục tiêu:** `G3 < 10` (nguy cơ chưa đạt = 1; đạt = 0)
@@ -14,10 +14,10 @@
 
 | Mô hình | F1 CV (5-fold) | Accuracy | Precision | Recall | F1 Test | ROC-AUC | Train (ms) | Infer (ms) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Logistic Regression | 81.89% | 91.14% | 88.00% | 84.62% | 86.27% | 97.90% | 3.83 | 2.538 |
-| Decision Tree | 84.51% | 89.87% | 82.14% | 88.46% | 85.19% | 97.28% | 2.55 | 1.925 |
-| XGBoost ★ | 86.38% | 91.14% | 85.19% | 88.46% | 86.79% | 98.26% | 8.45 | 2.546 |
-| K-Means + Logistic | 83.82% | 91.14% | 88.00% | 84.62% | 86.27% | 97.75% | 13.03 | 3.043 |
+| Logistic Regression | 81.89% | 91.14% | 88.00% | 84.62% | 86.27% | 97.90% | 3.13 | 1.568 |
+| Decision Tree | 84.51% | 89.87% | 82.14% | 88.46% | 85.19% | 97.28% | 2.24 | 1.385 |
+| XGBoost ★ | 86.38% | 91.14% | 85.19% | 88.46% | 86.79% | 98.26% | 6.67 | 2.044 |
+| K-Means + Logistic | 83.82% | 91.14% | 88.00% | 84.62% | 86.27% | 97.75% | 9.97 | 2.532 |
 
 ## Biến thể đặc trưng mở rộng (tham khảo nghiên cứu)
 

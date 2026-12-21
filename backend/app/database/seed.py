@@ -382,31 +382,38 @@ def seed_database(db: Session) -> None:
         subject_by_code[code] = sub
     db.flush()
 
-    # 6. Multi-subject Question Bank
-    if not db.scalar(select(Question.id).limit(1)):
-        vec_items = []
-        for scode, chapter, tname, content, diff, opts, expl in SEED_QUESTIONS:
-            sub = subject_by_code.get(scode)
-            emb = text_to_embedding(f"{tname} {content}", diff)
-            q = Question(
-                subject_id=sub.id if sub else None,
-                chapter=chapter,
-                topic_name=tname,
-                content=content,
-                explanation=expl,
-                difficulty=diff,
-                embedding=emb,
-            )
-            db.add(q)
-            db.flush()
-            for oi, (otext, is_ok) in enumerate(opts):
-                db.add(QuestionOption(
-                    question_id=q.id,
-                    content=otext,
-                    is_correct=is_ok,
-                    order_index=oi,
-                ))
-            vec_items.append((q.id, emb))
+    # 6. Multi-subject Question Bank (112 verified questions across 15 subjects)
+    from app.database.question_bank import EXTENDED_QUESTIONS
+
+    all_seed_questions = list(SEED_QUESTIONS) + list(EXTENDED_QUESTIONS)
+    existing_contents = set(db.scalars(select(Question.content)).all())
+    vec_items = []
+    for scode, chapter, tname, content, diff, opts, expl in all_seed_questions:
+        if content in existing_contents:
+            continue
+        sub = subject_by_code.get(scode)
+        emb = text_to_embedding(f"{tname} {content}", diff)
+        q = Question(
+            subject_id=sub.id if sub else None,
+            chapter=chapter,
+            topic_name=tname,
+            content=content,
+            explanation=expl,
+            difficulty=diff,
+            embedding=emb,
+        )
+        db.add(q)
+        db.flush()
+        for oi, (otext, is_ok) in enumerate(opts):
+            db.add(QuestionOption(
+                question_id=q.id,
+                content=otext,
+                is_correct=is_ok,
+                order_index=oi,
+            ))
+        existing_contents.add(content)
+        vec_items.append((q.id, emb))
+    if vec_items:
         try:
             sync_pgvector_table(db, vec_items)
         except Exception:

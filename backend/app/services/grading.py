@@ -17,6 +17,8 @@ DEFAULT_CONVERSION_10_TO_4 = [
 def to_scale_10(score: float, grade_scale: str = "SCALE_10", max_score: float = 10.0) -> float:
     if grade_scale == "SCALE_4":
         return round(min(10.0, max(0.0, score * 2.5)), 2)
+    if grade_scale == "SCALE_20":
+        return round(min(10.0, max(0.0, score / 2.0)), 2)
     if grade_scale == "SCALE_100":
         return round(min(10.0, max(0.0, score / 10.0)), 2)
     if max_score and max_score != 10.0:

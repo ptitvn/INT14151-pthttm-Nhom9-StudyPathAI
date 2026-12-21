@@ -69,6 +69,7 @@ export const STUDYTIME_LABELS = {
 export const SCALE_LABELS = {
   SCALE_4: "Thang điểm 4",
   SCALE_10: "Thang điểm 10",
+  SCALE_20: "Thang điểm 20",
   SCALE_100: "Thang điểm 100",
   LETTER: "Thang điểm chữ",
   CUSTOM: "Tùy chỉnh",
