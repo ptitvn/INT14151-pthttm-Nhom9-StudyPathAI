@@ -170,6 +170,7 @@ export default function OnboardingPage() {
                 <select className="input-field" value={form.grade_scale} onChange={(e) => setForm({ ...form, grade_scale: e.target.value })}>
                   <option value="SCALE_10">Thang điểm 10</option>
                   <option value="SCALE_4">Thang điểm 4</option>
+                  <option value="SCALE_20">Thang điểm 20</option>
                   <option value="SCALE_100">Thang điểm 100</option>
                   <option value="LETTER">Thang điểm chữ</option>
                 </select>

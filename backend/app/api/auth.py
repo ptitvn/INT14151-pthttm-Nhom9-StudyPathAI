@@ -112,9 +112,13 @@ def register(payload: RegisterRequest, request: Request, response: Response, db:
     if db.scalar(select(User.id).where(or_(User.username == uname, User.email == email))):
         raise HTTPException(409, "Tên đăng nhập hoặc email đã được sử dụng.")
 
-    # Students activate immediately; Lecturers & Advisors require Admin approval
-    role = payload.requested_role
-    status = "ACTIVE" if role == "STUDENT" else "PENDING"
+    if payload.confirm_password is not None and payload.confirm_password != payload.password:
+        raise HTTPException(400, "Mật khẩu xác nhận không khớp.")
+
+    # Security rule: self-registration ALWAYS creates a STUDENT account.
+    # Lecturer, Advisor, and Admin roles can only be assigned by an Admin.
+    role = "STUDENT"
+    status = "ACTIVE"
     user = User(
         username=uname,
         email=email,
@@ -127,30 +131,20 @@ def register(payload: RegisterRequest, request: Request, response: Response, db:
     db.add(user)
     db.flush()
 
-    if role == "STUDENT":
-        db.add(StudentProfile(user_id=user.id))
-        notify(
-            db, user.id,
-            "Chào mừng đến với StudyPath AI",
-            "Hãy hoàn tất hồ sơ học tập (trường, ngành, mục tiêu) để hệ thống gợi ý lộ trình phù hợp.",
-            "WELCOME", "/onboarding",
-        )
-        _create_session(db, user, request, response)
-    else:
-        db.add(LecturerProfile(
-            user_id=user.id,
-            title="Giảng viên" if role == "LECTURER" else "Cố vấn học tập",
-        ))
+    db.add(StudentProfile(user_id=user.id))
+    notify(
+        db, user.id,
+        "Chào mừng đến với StudyPath AI",
+        "Hãy hoàn tất hồ sơ học tập (trường, ngành, mục tiêu) để hệ thống gợi ý lộ trình phù hợp.",
+        "WELCOME", "/onboarding",
+    )
+    _create_session(db, user, request, response)
 
     log_audit(db, "USER_REGISTER", user.id, uname, "user", str(user.id), {"role": role, "status": status})
     return {
         "ok": True,
-        "pending_approval": status == "PENDING",
-        "message": (
-            "Đăng ký thành công! Tài khoản giảng viên/cố vấn cần quản trị viên phê duyệt trước khi đăng nhập."
-            if status == "PENDING"
-            else "Đăng ký thành công!"
-        ),
+        "pending_approval": False,
+        "message": "Đăng ký tài khoản sinh viên thành công!",
         "user": serialize_user(user, db),
     }
 

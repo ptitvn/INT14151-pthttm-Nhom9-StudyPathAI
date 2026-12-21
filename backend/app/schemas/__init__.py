@@ -11,7 +11,7 @@ class RegisterRequest(BaseModel):
     email: str = Field(min_length=5, max_length=160)
     full_name: str = Field(min_length=2, max_length=120)
     password: str = Field(min_length=8, max_length=120)
-    requested_role: Literal["STUDENT", "LECTURER", "ADVISOR"] = "STUDENT"
+    confirm_password: Optional[str] = Field(default=None, max_length=120)
 
     @field_validator("email")
     @classmethod
@@ -60,7 +60,7 @@ class ProfileUpdateRequest(BaseModel):
     current_year: Optional[int] = Field(default=None, ge=1, le=8)
     current_term: Optional[str] = Field(default=None, max_length=60)
     education_system: Optional[str] = Field(default=None, max_length=60)
-    grade_scale: Optional[Literal["SCALE_4", "SCALE_10", "SCALE_100", "LETTER", "CUSTOM"]] = None
+    grade_scale: Optional[Literal["SCALE_4", "SCALE_10", "SCALE_20", "SCALE_100", "LETTER", "CUSTOM"]] = None
     current_gpa: Optional[float] = Field(default=None, ge=0, le=100)
     target_gpa: Optional[float] = Field(default=None, ge=0, le=100)
     learning_goal: Optional[str] = Field(default=None, max_length=1000)
@@ -102,7 +102,7 @@ class SubjectCreateRequest(BaseModel):
     lecturer_name: str = Field(default="", max_length=120)
     description: str = Field(default="", max_length=2000)
     learning_outcomes: str = Field(default="", max_length=2000)
-    grade_scale: Literal["SCALE_4", "SCALE_10", "SCALE_100", "LETTER", "CUSTOM"] = "SCALE_10"
+    grade_scale: Literal["SCALE_4", "SCALE_10", "SCALE_20", "SCALE_100", "LETTER", "CUSTOM"] = "SCALE_10"
     pass_score: float = Field(default=4.0, ge=0, le=100)
     is_shared: bool = False
     resources: list[str] = Field(default_factory=list)
@@ -149,7 +149,7 @@ class AssessmentRequest(BaseModel):
     topic_name: str = Field(default="Tổng hợp", max_length=200)
     g1: float = Field(ge=0, le=100)
     g2: float = Field(ge=0, le=100)
-    grade_scale: Literal["SCALE_4", "SCALE_10", "SCALE_100"] = "SCALE_10"
+    grade_scale: Literal["SCALE_4", "SCALE_10", "SCALE_20", "SCALE_100"] = "SCALE_10"
     studytime: int = Field(ge=1, le=4, default=2)
     failures: int = Field(ge=0, default=0)  # Số nguyên không âm, hỗ trợ 4, 5, 6, 10+
     absences: Optional[int] = Field(default=0, ge=0)

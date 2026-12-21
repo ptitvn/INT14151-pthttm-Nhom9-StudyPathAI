@@ -104,12 +104,13 @@ def build_candidates(random_state: int = 42) -> dict[str, Pipeline]:
     }
 
 
-def _generate_charts(df: pd.DataFrame, report: dict, roc_data: dict, reports_dir: Path) -> None:
+def _generate_charts(df: pd.DataFrame, report: dict, roc_data: dict, reports_dir: Path, fitted_models: dict | None = None) -> None:
     try:
         import matplotlib
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
         import seaborn as sns
+        from sklearn.tree import plot_tree
 
         sns.set_theme(style="whitegrid")
         reports_dir.mkdir(parents=True, exist_ok=True)
@@ -132,8 +133,8 @@ def _generate_charts(df: pd.DataFrame, report: dict, roc_data: dict, reports_dir
         for i, (key, label) in enumerate(metrics_to_plot):
             vals = [r.get(key, 0) * 100 for r in rows]
             ax.bar(x + (i - 2.5) * width, vals, width, label=label, color=colors[i])
-        ax.set_ylabel("Điểm (%)")
-        ax.set_title("So sánh 4 mô hình ML - UCI Student Performance (Math)")
+        ax.set_ylabel("Diem (%)")
+        ax.set_title("So sanh 4 mo hinh ML - UCI Student Performance (Math)")
         ax.set_xticks(x)
         ax.set_xticklabels(names, rotation=10)
         ax.set_ylim(0, 108)
@@ -152,15 +153,15 @@ def _generate_charts(df: pd.DataFrame, report: dict, roc_data: dict, reports_dir
                 fmt="d",
                 cmap="Blues",
                 cbar=False,
-                xticklabels=["Đạt (0)", "Nguy cơ (1)"],
-                yticklabels=["Đạt (0)", "Nguy cơ (1)"],
+                xticklabels=["Dat (0)", "Nguy co (1)"],
+                yticklabels=["Dat (0)", "Nguy co (1)"],
                 ax=ax,
             )
-            star = " ★" if r["name"] == report["best"] else ""
-            ax.set_title(f"{r['name']}{star}\nF1 CV: {r['cv']*100:.2f}% | F1 Test: {r['f1']*100:.2f}%")
-            ax.set_xlabel("Dự đoán")
-            ax.set_ylabel("Thực tế")
-        fig.suptitle("Ma trận nhầm lẫn trên tập kiểm thử (79 mẫu)", fontsize=13)
+            tag = " [CHON]" if r["name"] == report["best"] else ""
+            ax.set_title(f"{r['name']}{tag}\nF1 CV: {r['cv']*100:.2f}% | F1 Test: {r['f1']*100:.2f}%")
+            ax.set_xlabel("Du doan")
+            ax.set_ylabel("Thuc te")
+        fig.suptitle("Ma tran nham lan tren tap kiem thu (79 mau)", fontsize=13)
         fig.tight_layout()
         fig.savefig(reports_dir / "confusion_matrices.png", dpi=140)
         plt.close(fig)
@@ -170,10 +171,10 @@ def _generate_charts(df: pd.DataFrame, report: dict, roc_data: dict, reports_dir
         for r in rows:
             fpr, tpr = roc_data[r["name"]]
             ax.plot(fpr, tpr, lw=2, label=f"{r['name']} (AUC = {r['roc_auc']:.3f})")
-        ax.plot([0, 1], [0, 1], "k--", lw=1, label="Ngẫu nhiên (AUC = 0.500)")
+        ax.plot([0, 1], [0, 1], "k--", lw=1, label="Ngau nhien (AUC = 0.500)")
         ax.set_xlabel("False Positive Rate")
         ax.set_ylabel("True Positive Rate")
-        ax.set_title("Đường cong ROC - Tập kiểm thử")
+        ax.set_title("Duong cong ROC - Tap kiem thu")
         ax.legend(loc="lower right")
         fig.tight_layout()
         fig.savefig(reports_dir / "roc_curves.png", dpi=140)
@@ -185,10 +186,61 @@ def _generate_charts(df: pd.DataFrame, report: dict, roc_data: dict, reports_dir
             sns.boxplot(y=df[col], ax=ax, color="#6366f1")
             ax.set_title(col)
             ax.set_ylabel("")
-        fig.suptitle("Phân phối & Ngoại lai (Boxplot IQR) - UCI student-mat.csv", fontsize=12)
+        fig.suptitle("Phan phoi & Ngoai lai (Boxplot IQR) - UCI student-mat.csv", fontsize=12)
         fig.tight_layout()
         fig.savefig(reports_dir / "boxplots_iqr.png", dpi=140)
         plt.close(fig)
+
+        # 5. Correlation Heatmap
+        fig, ax = plt.subplots(figsize=(7.5, 6))
+        corr = df[CORE_FEATURES + ["G3"]].corr()
+        sns.heatmap(corr, annot=True, fmt=".2f", cmap="RdBu_r", center=0, vmin=-1, vmax=1, ax=ax)
+        ax.set_title("Correlation Heatmap (G1, G2, studytime, failures, absences, G3)")
+        fig.tight_layout()
+        fig.savefig(reports_dir / "correlation_heatmap.png", dpi=140)
+        plt.close(fig)
+
+        # 6. Score Distribution
+        fig, axes = plt.subplots(1, 3, figsize=(13, 4))
+        for ax, col, color in zip(axes, ["G1", "G2", "G3"], ["#4f46e5", "#0d9488", "#f59e0b"]):
+            sns.histplot(df[col], bins=20, kde=True, ax=ax, color=color)
+            ax.axvline(10, color="red", linestyle="--", lw=1.2, label="Nguong dat (10/20)")
+            ax.set_title(f"Phan phoi {col}")
+            ax.legend(fontsize=8)
+        fig.tight_layout()
+        fig.savefig(reports_dir / "score_distribution.png", dpi=140)
+        plt.close(fig)
+
+        # 7. Feature Importance (XGBoost) & 8. Decision Tree Visualization
+        if fitted_models:
+            xgb_pipe = fitted_models.get("XGBoost")
+            if xgb_pipe is not None and hasattr(xgb_pipe.named_steps.get("clf"), "feature_importances_"):
+                imps = xgb_pipe.named_steps["clf"].feature_importances_
+                order = np.argsort(imps)
+                fig, ax = plt.subplots(figsize=(7.5, 4.5))
+                ax.barh([CORE_FEATURES[i] for i in order], imps[order], color="#4f46e5")
+                ax.set_xlabel("Feature Importance (Gain/Weight)")
+                ax.set_title("Do quan trong dac trung - XGBoost")
+                fig.tight_layout()
+                fig.savefig(reports_dir / "feature_importance.png", dpi=140)
+                plt.close(fig)
+
+            dt_pipe = fitted_models.get("Decision Tree")
+            if dt_pipe is not None and hasattr(dt_pipe.named_steps.get("clf"), "tree_"):
+                fig, ax = plt.subplots(figsize=(16, 8))
+                plot_tree(
+                    dt_pipe.named_steps["clf"],
+                    feature_names=CORE_FEATURES,
+                    class_names=["Dat (0)", "Nguy co (1)"],
+                    filled=True,
+                    rounded=True,
+                    fontsize=9,
+                    ax=ax,
+                )
+                ax.set_title("Truc quan hoa Decision Tree (max_depth=4)")
+                fig.tight_layout()
+                fig.savefig(reports_dir / "decision_tree.png", dpi=130)
+                plt.close(fig)
     except Exception as exc:
         print(f"[WARN] Không thể vẽ biểu đồ: {exc}")
 
@@ -273,10 +325,12 @@ def train_all(dataset_filename: str = "student-mat.csv", log_mlflow: bool = Fals
 
     rows = []
     roc_data = {}
+    fitted_models = {}
     for name, pipe in candidates.items():
         t0 = time.perf_counter()
         pipe.fit(X_train, y_train)
         train_ms = (time.perf_counter() - t0) * 1000.0
+        fitted_models[name] = pipe
 
         t1 = time.perf_counter()
         preds = pipe.predict(X_test)
@@ -394,7 +448,7 @@ def train_all(dataset_filename: str = "student-mat.csv", log_mlflow: bool = Fals
                 r["name"] == best_name,
             ])
 
-    _generate_charts(df, report, roc_data, REPORTS_DIR)
+    _generate_charts(df, report, roc_data, REPORTS_DIR, fitted_models=fitted_models)
     _write_markdown_report(report, REPORTS_DIR)
 
     if log_mlflow:

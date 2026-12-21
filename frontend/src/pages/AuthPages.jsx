@@ -159,18 +159,21 @@ export function RegisterPage() {
     username: "",
     email: "",
     password: "",
-    requested_role: "STUDENT",
+    confirm_password: "",
   });
   const [busy, setBusy] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (form.password !== form.confirm_password) {
+      showToast("Mật khẩu xác nhận không khớp.", "error");
+      return;
+    }
     setBusy(true);
     try {
       const res = await register(form);
       showToast(res.message, "success");
-      if (res.pending_approval) navigate("/login");
-      else navigate("/onboarding");
+      navigate("/onboarding");
     } catch (err) {
       showToast(err.message, "error");
     } finally {
@@ -179,7 +182,7 @@ export function RegisterPage() {
   };
 
   return (
-    <AuthShell title="Tạo tài khoản mới" subtitle="Dành cho sinh viên mọi trường và ngành học.">
+    <AuthShell title="Tạo tài khoản sinh viên" subtitle="Mặc định là tài khoản Sinh viên — dùng được cho mọi trường và ngành học.">
       <form onSubmit={handleSubmit} className="card p-6 space-y-4">
         <div>
           <label className="label-text">Họ và tên</label>
@@ -191,24 +194,23 @@ export function RegisterPage() {
             <input required minLength={2} pattern="[A-Za-z0-9_.]{2,40}" className="input-field" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} placeholder="nguyenvana" />
           </div>
           <div>
-            <label className="label-text">Vai trò</label>
-            <select className="input-field" value={form.requested_role} onChange={(e) => setForm({ ...form, requested_role: e.target.value })}>
-              <option value="STUDENT">Sinh viên</option>
-              <option value="LECTURER">Giảng viên (cần duyệt)</option>
-              <option value="ADVISOR">Cố vấn (cần duyệt)</option>
-            </select>
+            <label className="label-text">Email</label>
+            <input required type="email" className="input-field" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="ban@email.com" />
           </div>
-        </div>
-        <div>
-          <label className="label-text">Email</label>
-          <input required type="email" className="input-field" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="ban@email.com" />
         </div>
         <div>
           <label className="label-text">Mật khẩu (ít nhất 8 ký tự)</label>
           <input required minLength={8} type="password" className="input-field" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="••••••••" />
         </div>
+        <div>
+          <label className="label-text">Xác nhận mật khẩu</label>
+          <input required minLength={8} type="password" className="input-field" value={form.confirm_password} onChange={(e) => setForm({ ...form, confirm_password: e.target.value })} placeholder="Nhập lại mật khẩu" />
+        </div>
+        <p className="text-[11px] text-slate-500">
+          Vai trò Giảng viên / Cố vấn / Quản trị do Quản trị viên cấp, không thể tự đăng ký.
+        </p>
         <button type="submit" disabled={busy} className="btn-primary w-full">
-          {busy ? "Đang tạo tài khoản..." : "Đăng ký"} <ArrowRight className="w-4 h-4" />
+          {busy ? "Đang tạo tài khoản..." : "Đăng ký miễn phí"} <ArrowRight className="w-4 h-4" />
         </button>
       </form>
       <p className="text-sm text-center text-slate-600 dark:text-slate-400">

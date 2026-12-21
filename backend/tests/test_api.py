@@ -170,6 +170,10 @@ def test_register_onboarding_custom_uni_and_isolation(client: TestClient):
 
 def test_quiz_no_answer_leakage_before_submit(client: TestClient):
     _login(client, "sinhvien")
+    q_all = client.get("/api/questions").json()
+    assert len(q_all) >= 100
+    assert len({q["subject_id"] for q in q_all if q["subject_id"]}) >= 10
+
     started = client.post("/api/quizzes/start", json={"question_count": 3, "time_limit_minutes": 10}).json()
     assert len(started["questions"]) == 3
     for q in started["questions"]:
@@ -185,14 +189,24 @@ def test_quiz_no_answer_leakage_before_submit(client: TestClient):
 
 
 def test_rbac_lecturer_advisor_admin(client: TestClient):
-    # Pending lecturer cannot log in before approval
+    # Confirm password mismatch rejected
+    bad_reg = client.post("/api/auth/register", json={
+        "username": f"bad_{secrets.token_hex(3)}",
+        "email": f"bad_{secrets.token_hex(3)}@test.local",
+        "full_name": "Test Bad",
+        "password": "Password@123",
+        "confirm_password": "Different@123",
+    })
+    assert bad_reg.status_code == 400
+
+    # Self-registration ALWAYS creates STUDENT (even if extra role field is passed)
     lec_u = f"lec_{secrets.token_hex(3)}"
     r = client.post("/api/auth/register", json={
         "username": lec_u, "email": f"{lec_u}@test.local",
-        "full_name": "GV Chờ Duyệt", "password": "Password@123", "requested_role": "LECTURER",
+        "full_name": "GV Moi", "password": "Password@123", "confirm_password": "Password@123",
+        "role": "ADMIN",
     })
-    assert r.status_code == 200 and r.json()["pending_approval"] is True
-    assert _login(client, lec_u, "Password@123").status_code == 403
+    assert r.status_code == 200 and r.json()["user"]["role"] == "STUDENT"
 
     # Demo lecturer owns IT201-DEMO
     assert _login(client, "giangvien").status_code == 200
@@ -200,14 +214,21 @@ def test_rbac_lecturer_advisor_admin(client: TestClient):
     assert len(classes) >= 1
     cls_id = classes[0]["id"]
 
-    # Approve pending lecturer via admin, then verify isolation on giangvien's class
+    # Admin promotes user to LECTURER, then verify isolation on giangvien's class
     assert _login(client, "admin").status_code == 200
     users = client.get("/api/admin/users").json()
     target = next(u for u in users if u["username"] == lec_u)
-    assert client.put(f"/api/admin/users/{target['id']}", json={"status": "ACTIVE"}).status_code == 200
+    assert client.put(f"/api/admin/users/{target['id']}", json={"role": "LECTURER", "status": "ACTIVE"}).status_code == 200
 
     assert _login(client, lec_u, "Password@123").status_code == 200
     assert client.get(f"/api/lecturer/classes/{cls_id}").status_code == 403
+
+    # SCALE_20 assessment check
+    sc20 = client.post("/api/assessments/analyze", json={
+        "subject_name": "Giải tích 1", "g1": 12, "g2": 10, "grade_scale": "SCALE_20",
+        "studytime": 2, "failures": 0, "absences": 1, "create_plan": False,
+    })
+    assert sc20.status_code == 200
 
     # Advisor only sees assigned students
     assert _login(client, "covan").status_code == 200
